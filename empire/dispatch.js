@@ -123,7 +123,7 @@ function auditOffice(){
  const held=path(2),lost=path(1),both=(name,fn)=>`<tr><td>${name}</td><td>${fn(held)}</td><td>${fn(lost)}</td></tr>`
  const check=(title,options)=>{
  const a=powerTrial(rows,{opening:0,...options})
- return `<tr><td>${title}</td><td>${a.fall}</td><td>${a.war}</td><td>${a.both}</td><td>${a.debt}</td></tr>`
+ return `<tr><td>${title}</td><td>${a.fall}</td><td>${a.war}</td><td>${a.both}</td><td>${a.debt}</td><td class="${a.score<0?'neg':'pos'}">${a.score<0?'−':a.score>0?'+':''}${pounds(Math.abs(a.score))}</td></tr>`
  }
  modal(`<small>Cabinet research · matched replays</small><h2>What if France fell?</h2>
  <p>Two runs through 1946 with the same shocks and British policy. Only the 1914 outcome changes. ${ledger.length<33?'Future years keep your current choices.':'Each decision repeats by calendar year.'}</p>
@@ -133,10 +133,10 @@ function auditOffice(){
  <p>Civilian output is cumulative production less war and additional security spending in 1914 pounds. It does not measure household welfare. Debt is nominal. Extreme debt ratios are outside the model’s reliable range. It has no sovereign default mechanism. The forced victory assumes a bloc at 88/100 in 1914 only.</p>
  <details><summary>Calibration check · ${referenceAudit().filter(v=>!v.pass).length} misses against seven benchmarks</summary><p>Standard policy, sequence 46, unconstrained opening. Tests use exact years, ±5% for nominal debt and ±10 percentage points for the debt ratio. The earlier model was fitted to these figures. This is not independent validation.</p><table><tr><th>Measure</th><th>Model</th><th>Record</th><th>Check</th></tr>${referenceAudit().map(v=>'<tr><td>'+v.name+'</td><td>'+num(v.model)+'</td><td>'+num(v.record)+'</td><td>'+(v.pass?'Within':'Miss')+'</td></tr>').join('')}</table></details>
  <h3>Does the conclusion survive?</h3>
- <p>100 paired runs per row. France is free to fall. Each row compares your policy with continental commitment and standard Cabinet choices under identical assumptions. Totals count runs, not historical odds.</p>
- <div class="scroll"><table><tr><th>Change one assumption</th><th>France falls</th><th>War II</th><th>Trade-off</th><th>More debt</th></tr>
+ <p>100 paired runs per row. France is free to fall. Each row compares your policy with continental commitment and standard Cabinet choices under identical assumptions. Counts describe model runs, not historical odds.</p>
+ <div class="scroll"><table><tr><th>Change one assumption</th><th>France falls</th><th>War II</th><th>Trade-off</th><th>More debt</th><th>Mean output Δ</th></tr>
  ${check('As selected',{})}${check('No BEF effect in 1914',{bef:3})}${check('Strong BEF effect',{bef:2})}${check('Open German market',{market:1})}${check('Closed German market',{market:2})}</table></div>
- <p><b>Trade-off</b> counts runs with fewer UK deaths but lower civilian output than standard policy. More debt also compares with standard policy. France falls and War II count events on your path. Identical policies should give zero comparative differences.</p>
+ <p><b>Mean output Δ</b> is your average gain or loss in cumulative civilian output relative to standard policy, in 1914 pounds. A few large losses can reverse the average. <b>Trade-off</b> counts runs with fewer UK deaths but lower civilian output than standard policy. More debt also compares with standard policy. France falls and War II count events on your path. Identical policies should give zero comparative differences.</p>
  <details open><summary>Where bias remains</summary><p>Sending fewer people abroad directly lowers exposure and the assumed loss rate. A German bloc can raise borrowing, cut trade and reduce living standards, but the model does not simulate occupation of Britain, deaths outside the UK or political coercion forcing Britain into war. Neutrality is unusually safe by construction. A British death count cannot settle the moral or strategic question.</p>
  <p>The three assumptions set British support in the French crisis to 0.19, 0.035 or 0.34 on a unit shock scale. Channel defence gets 28% of that effect, neutrality zero. The corresponding barrier coefficients are 0.32, 0.07 and 0.56. The null test removes only the opening effect. The annual rules remain in force.</p></details>
  ${btn('powers','Foreign Office','ink')} ${btn('journal','National accounts')}`)

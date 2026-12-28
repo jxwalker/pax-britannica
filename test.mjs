@@ -270,3 +270,14 @@ await sail(0,'turn',{c:blocConfig,r:0,orders:[]})
 const bothBloc=await sail(1,'turn',{c:blocConfig,r:0,orders:[]})
 assert.equal(bothBloc.me.w.foreign.bloc,88)
 assert.equal(bothBloc.rival.w.foreign.bloc,88)
+for(const market of [1,2]){
+ const summary=sea.powerTrial(channel.ledger,{market})
+ let net=0
+ for(let i=1;i<=100;i++){
+ const alt=sea.longReplay(channel.ledger,i,false,{market}).w
+ const ref=sea.longReplay(standard.ledger,i,false,{market}).w
+ net+=alt.civilOutput-ref.civilOutput
+ }
+ assert(Math.abs(net/100-summary.score)<1e-6)
+ console.log('Market assumption',market,'mean civilian output difference',summary.score)
+}
