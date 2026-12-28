@@ -27,7 +27,15 @@ function reset(){side=state.i;stance=state.g.p[side].stance;reserve=false;n=1}
 function solo(){let g=start();g.p[side].goal=goal;hist=[];base=null;state={g,i:side,signals:[null,null],locked:[false,false]};active=true;reset();aiSignal();save();render()}
 function aiSignal(){let j=1-side;if(!state.g.end)state.signals[j]=robot(state.g,j,kind,null).n}
 async function online(op,extra={}){
- if(busy){if(op!=='get')toast('Telegraph busy. Please try again.');return}busy=true;let current=session
+ if(busy){
+ if(op!=='get'){
+  let previous=state,version=session
+  await busy
+  if(version===session&&previous?.g.r===state?.g.r&&previous?.epoch===state?.epoch)return online(op,extra)
+ }
+ return
+ }
+ let done;busy=new Promise(ok=>done=ok);let current=session
  try{
  let res=await fetch('/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,op,id:state?.id,turn:state?.g.r,epoch:state?.epoch,...extra}),signal:AbortSignal.timeout(9000)})
  let t=await res.json();if(current!==session)return;if(!res.ok)throw Error(t)
@@ -35,9 +43,9 @@ async function online(op,extra={}){
  let fresh=!active||t.epoch!==state?.epoch||t.g.r!==state?.g.r||t.id!==state?.id
  if(fresh||state?.waiting!==t.waiting){sheet.close();if(active)chime()}
  mode='human';if(invite())history.replaceState(null,'','/');state=t;active=true;if(fresh)reset();save();render()
- }catch(e){toast(e.message||'Connection interrupted')}finally{busy=false}
+ }catch(e){toast(e.message||'Connection interrupted')}finally{busy=false;done()}
 }
-setInterval(()=>{if(active&&mode==='human'&&!document.hidden&&(!state.g.end||state.rematch[state.i]))online('get')},2300)
+setInterval(()=>{if(active&&mode==='human'&&!document.hidden&&(!state.g.end||state.rematch[state.i]||!state.rematch[1-state.i]))online('get')},2300)
 function stats(g,i){let p=g.p[i],goal=goals[i][p.goal];return '<aside class="'+(i===side?'mine':'')+'"><small>'+flag(i)+cities[i]+' · '+(i===side?'You':mode==='solo'?rivals[kind]:'Friend')+'</small><div class="score">'+score(g,i)+' <em>points</em></div><div class="metrics">'+['Credits','Influence','Confidence'].map((x,k)=>'<span><b>'+[p.cash,p.power,p.trust][k]+'</b>'+x+'</span>').join('')+'</div><p><b>'+goal[0]+' '+(met(g,i)?'✓ +3':'')+'</b><br>'+goal[1]+'</p></aside>'}
 function report(z,r){return '<section class="report"><b>'+cases[r][0]+' · '+(z.pass?'Agreed':'Failed')+'</b><p>'+z.orders.map((o,i)=>cities[i]+' paid '+o.n+(o.reserve?' (reserve)':'')+(o.n<z.signals[i]?' (promise broken)':'')).join(' · ')+' of '+z.target+' needed.</p>'+(!r?'<p>'+z.orders.map((o,i)=>policies[i][o.stance]).join(' / ')+'</p>':'')+'Settlement '+z.s+' · London '+z.points[0]+' / Paris '+z.points[1]+'</section>'}
 function preview(g,a,j){
@@ -54,10 +62,10 @@ function render(){
  else {
  let acts=choices(g,i).filter(o=>o.stance===stance&&o.reserve===reserve);n=Math.min(n,acts.at(-1).n)
  let a=acts[n],last=g.log.slice().reverse().find(l=>l.orders[j].n<l.signals[j])
- content='<small>'+c[0]+' · Dispatch '+(g.r+1)+' of 6</small><h2>'+(g.peace?c[4]:c[1])+'</h2><p>'+(g.peace?c[5]:c[2])+'</p><div class="target">Joint target <b>'+demand(g)+' credits</b> '+(g.mod===1?' · lenders tighten terms':g.mod===-1?' · talks ease terms':'')+'</div>'
+ content='<small>'+c[0]+' · Dispatch '+(g.r+1)+' of 6</small><h2>'+(g.peace?c[4]:c[1])+'</h2><p>'+(g.peace?c[5]:c[2])+'</p><div class="target">Joint target <b>'+demand(g)+(demand(g)===1?' credit':' credits')+'</b> '+(g.mod===1?' · lenders tighten terms':g.mod===-1?' · talks ease terms':'')+'</div>'
  if(mode==='post'&&['wait','key','reply'].includes(state.phase))content+='<p>'+({wait:'Waiting for London’s sealed pledge.',key:'Waiting for London’s opening key.',reply:'Waiting for the French reply.'})[state.phase]+'</p>'+btn('postbox','Open telegrams','primary')
  else if(locked[i])content+='<h3>Sealed · '+state.own.n+' pledged</h3><p>Waiting for '+cities[j]+'. You can leave and resume in this browser.</p>'
- else content+=(!g.r?'<label>Opening policy</label><div class="pair">'+policies[i].map((x,k)=>btn('policy'+k,x,k===stance?'on':'')).join('')+'</div><p class="detail">'+details[i][stance]+'</p>':'<p class="detail">Policy · '+policies[i][stance]+'</p>')+'<div class="wire">'+cities[j]+' '+(s===null?'has made no promise':'signals <b>'+s+' credits</b> *')+(locked[j]?' · sealed':'')+(last?' · Previously broke a promise':'')+'</div><label>Your pledge</label><div class="pair">'+[0,1,2].map(k=>btn('n'+k,k+' credit'+(k===1?'':'s'),k===n?'on':'',!acts[k])).join('')+'</div>'+(!p.used?btn('reserve',(reserve?'☑':'☐')+' Reserve · +2 credits, −2 confidence','text',p.trust<3):'')+preview(g,a,j)+'<div class="pair">'+(mode==='post'?'':btn('signal',signals[i]===null?'Signal '+n:'Signalled '+signals[i],'',locked[j]||signals[i]===n))+btn('seal','Seal pledge · '+n,'primary')+'</div>'
+ else content+=(!g.r?'<label>Opening policy</label><div class="pair">'+policies[i].map((x,k)=>btn('policy'+k,x,k===stance?'on':'')).join('')+'</div><p class="detail">'+details[i][stance]+'</p>':'<p class="detail">Policy · '+policies[i][stance]+'</p>')+'<div class="wire">'+cities[j]+' '+(s===null?'has made no promise':'signals <b>'+s+(s===1?' credit':' credits')+'</b> *')+(locked[j]?' · sealed':'')+(last?' · Previously broke a promise':'')+'</div><label>Your pledge</label><div class="pair">'+[0,1,2].map(k=>btn('n'+k,k+' credit'+(k===1?'':'s'),k===n?'on':'',!acts[k])).join('')+'</div>'+(!p.used?btn('reserve',(reserve?'☑':'☐')+' Reserve · +2 credits, −2 confidence','text',p.trust<3):'')+preview(g,a,j)+'<div class="pair">'+(mode==='post'?'':btn('signal',signals[i]===null?'Signal '+n:'Signalled '+signals[i],'',locked[j]||signals[i]===n))+btn('seal','Seal pledge · '+n,'primary')+'</div>'
  }
  stage.innerHTML='<header>'+btn('home','Pax Britannica','brand')+'<div>'+(mode==='post'?btn('postbox','Telegram','plain'):'')+btn('log','Ledger','plain')+btn('help',book+' Rules','plain')+'</div></header><div class="board"><div class="rail"><div class="illustration"></div><div class="track"><small>'+(g.peace?'Peace agreed':'Settlement')+' · '+g.s+' / 10</small><div>'+Array.from({length:10},(_,k)=>'<i class="'+(k<g.s?'lit':'')+'"></i>').join('')+'</div></div><div class="seats">'+stats(g,i)+stats(g,j)+'</div>'+(z?btn('log','Last appeal · '+(z.pass?'agreed':'failed')+' · '+z.orders[0].n+' / '+z.orders[1].n,'plain'):'')+'</div><article>'+content+'</article></div>'
 }
@@ -130,7 +138,7 @@ document.onclick=e=>{
  if(a==='close'){sheet.close();if(!active&&invite())history.replaceState(null,'','/');return}
  if(a==='help')return help()
  if(a==='sound'){muted=!muted;localStorage.mute=muted?'yes':'no';chime();return home()}
- if(a==='home'){history.replaceState(null,'','/');return home()}
+ if(a==='home'){if(!standalone)history.replaceState(null,'','/');return home()}
  if(a==='friends')return modal('<small>Two players</small><h2>Play a friend</h2>'+(standalone?'':btn('human','Invite online','gold'))+btn('hot','Pass one device','choice')+'<p>Take turns privately on the same screen.</p><label>Remote play by telegram</label><p>Use separate copies of the game. Exchange sealed decisions by pasting short codes into your favourite messaging app.</p>'+btn('post','Host as Britain','choice')+btn('joinpost','Join as France','choice'))
  if(a==='post'){mode='post';sheet.close();return postStart()}
  if(a==='joinpost')return postBox(true)

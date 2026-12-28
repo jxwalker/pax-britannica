@@ -67,3 +67,11 @@ let count=0
 for(let a of choices(start(),0))for(let b of choices(start(),1)){
 let after=resolve(start(),[a,b],[null,null]);assert(after.p.every(p=>p.cash>=0&&p.trust>=0));assert(after.s>=0&&after.s<=10);count++}
 console.log(count,'opening combinations, assets, competing joins, simultaneous duplicate orders, reconnection and expiry passed')
+let soloRun=device()
+soloRun("solo();while(!state.g.end)seal();ledger()")
+let recorded=soloRun('JSON.stringify(state.g)')
+soloRun("document.onclick({target:{closest:()=>({dataset:{act:'fork1'}})}})")
+assert.equal(soloRun('state.g.r'),1)
+soloRun("document.onclick({target:{closest:()=>({dataset:{act:'restore'}})}})")
+assert.equal(soloRun('JSON.stringify(state.g)'),recorded)
+console.log('Solo fork and restore passed')
