@@ -847,7 +847,8 @@ export function cityBot(s,other){
  if(a.control===1&&a.charter&&s.cash>=9){
   const c=a.charter,remaining=c.due-j+1
   const flow=serviceRoutes[c.route][1].reduce((n,m)=>n+Math.min(freightBoard(s)[m].lots,loadBook(s).loads[m]+loadBook(other).loads[m]),0)
-  if(flow*remaining*.94+c.delivered<c.target){
+   const own=serviceRoutes[c.route][1].reduce((n,m)=>n+loadBook(s).loads[m],0)
+  if(flow*remaining*.94+c.delivered<c.target||own*remaining*.9+(c.lead||0)<(c.minimum||0)){
    const action=charterPlan(s)
    if(action)return action
   }
@@ -880,14 +881,15 @@ export function nextCharter(s,j,prior){
  const term=Math.min(8,131-j)
  if(!term)return null
  const target=term*(war?5:4)
- return {route,term,target,delivered:0,due:j+term,warning:prior?.warning||false,
+ return {route,term,target,lead:0,minimum:term*(war?2.5:2),delivered:0,due:j+term,warning:prior?.warning||false,
   met:prior?.met||0,reason:war?'Wartime priority':stress?'Restricted trade':'Peacetime contract'}
 }
 export function charterPlan(s){
  const c=s.city?.charter
  if(!c)return null
  const routes=serviceRoutes[c.route][1],loads=loadBook(s).loads
- const m=loads[routes[0]]<=loads[routes[1]]?routes[0]:routes[1]
+ const board=freightBoard(s)
+ const m=routes.slice().sort((x,y)=>(board[y].lots-loads[y])-(board[x].lots-loads[x]))[0]
  const sources=s.ships.map((a,index)=>({...a,index})).filter(a=>!routes.includes(a.m))
  sources.sort((a,b)=>(s.city.ports.includes(a.m)-s.city.ports.includes(b.m))||loads[b.m]-loads[a.m])
  const boat=sources[0]
@@ -905,11 +907,13 @@ function auditCharter(pair,j,event){
  const c=a.charter,ports=serviceRoutes[c.route][1]
  const units=pair.reduce((n,f)=>n+ports.reduce((v,m)=>v+f.cargoLog.at(-1).delivered[m],0),0)
  c.delivered=Math.round((c.delivered+units)*100)/100
+ const own=ports.reduce((v,m)=>v+parent.cargoLog.at(-1).delivered[m],0)
+ c.lead=Math.round(((c.lead||0)+own)*100)/100
  c.latest=units
  b.charter=c
  if(j!==c.due)return
- const pass=c.delivered>=c.target
- event(parent.seat,serviceRoutes[c.route][0]+(pass?' fulfilled':' short')+' · '+Math.floor(c.delivered)+'/'+c.target)
+ const pass=c.delivered>=c.target&&c.lead>=(c.minimum||0)
+ event(parent.seat,serviceRoutes[c.route][0]+(pass?' fulfilled':' short')+' · '+Math.floor(c.delivered)+'/'+c.target+' · parent '+Math.floor(c.lead)+'/'+(c.minimum||0))
  if(!pass&&c.warning){
   const proceeds=Math.floor(b.quote*.65)
   parent.cash+=proceeds

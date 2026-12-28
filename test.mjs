@@ -465,3 +465,11 @@ assert.equal(group[0].city.control,0)
 assert.equal(group[1].city.stake,0)
 assert(group[0].city.events.at(-1).text.includes('Forced flotation'))
 console.log('Charter supply, shortfall, forced sale and group auctions passed')
+let silentParent=idlePair(idlePair(sea.settleExchange(boards(),[[city(2)],[]])))
+const leadRequired=silentParent[0].city.charter.minimum
+silentParent[1].ports[0]=3
+silentParent[1].ships=sea.serviceRoutes[silentParent[0].city.charter.route][1].map(m=>({m,p:0,n:0,built:42}))
+for(let j=0;j<8;j++)silentParent=idlePair(silentParent)
+assert(silentParent[0].city.charter.warning)
+assert(silentParent[0].city.events.at(-1).text.includes('parent 0/'+leadRequired))
+console.log('A subsidiary cannot fulfil the parent commitment alone')

@@ -384,7 +384,7 @@ function cityBar(s,b){
  if(!a||!b)return ''
  const bid=a.offer,other=state.id?'Friend':'Cunard',attack=bid?.by===b.seat
  const clause=a.charter
- const msg=clause?(clause.warning?'Final warning · ':'')+serviceRoutes[clause.route][0]+' · '+Math.floor(clause.delivered)+'/'+clause.target+' by '+cityDate(clause.due):bid?(attack?'Hostile offer':'Offer lodged')+' · '+money(bid.price)+' · closes '+cityDate(bid.due):
+ const msg=clause?(clause.warning?'Final warning · ':'')+serviceRoutes[clause.route][0]+' · '+Math.floor(clause.delivered)+'/'+clause.target+' · parent '+Math.floor(clause.lead||0)+'/'+(clause.minimum||0)+' by '+cityDate(clause.due):bid?(attack?'Hostile offer':'Offer lodged')+' · '+money(bid.price)+' · closes '+cityDate(bid.due):
  a.control===1?other+' acquired · dividends '+money(a.income):a.control===-1?other+' owns your line · paid '+money(a.paid):
  'Your stake in '+other+' '+a.stake+'%  ·  Their stake in you '+a.incoming+'%'
  const risk=clause?.warning||attack||!a.control&&a.incoming>=30
@@ -411,9 +411,9 @@ function boardroom(v,other){
    const capacity=loadBook(v).loads,second=loadBook(other).loads
    const expected=markets.reduce((n,m)=>n+Math.min(freightBoard(v)[m].lots,capacity[m]+second[m]),0)
    h+='<div class="sale"><small>'+c.reason+' · '+remaining+' quarters left</small><h3>'+name+'</h3>'+
-   row('Delivered / required',Math.floor(c.delivered)+' / '+c.target)+row('Group loads before disruption',expected)+
+   row('Group delivered',Math.floor(c.delivered)+' / '+c.target)+row('Parent must carry',Math.floor(c.lead||0)+' / '+(c.minimum||0))+row('Group loads before disruption',expected)+
    markets.map(i=>row(seaMarkets[i][0]+' · your ships / theirs',capacity[i]+' / '+second[i])).join('')+
-   '<p>'+(c.warning?'Final warning. A second shortfall forces a sale.':'Two consecutive shortfalls force a sale at 65% of the subsidiary quotation.')+' Delivered cargo counts after trade restrictions. Fictional merger rule.</p>'+
+   '<p>'+(a.control===1?'Your own line must meet the parent minimum. ':'The parent has its own minimum. ')+(c.warning?'Final warning. A second shortfall forces a sale.':'Two consecutive shortfalls force a sale at 65% of the subsidiary quotation.')+' Delivered cargo counts after trade restrictions. Fictional merger rule.</p>'+
    (move?order(v,move,'Move № '+(move.n+1)+' to '+seaMarkets[move.m][0]):'')+btn('tab:2','Choose a ship')+'</div>'
   }
   h+='<div class="sale"><small>'+cityDate(a.closed.j)+' · completed</small><h3>'+(a.control===1?'You own '+rival:rival+' owns your line')+'</h3><p>The subsidiary continues trading. The parent receives '+(a.control===1?a.payout:other.city.payout)+'% of positive operating profits above a £150k cash reserve. Keep governing Britain through 1946.</p>'+row('Dividends to date',money(a.paid+a.income))+block(8,'Set dividend 65%')+block(9,'Set dividend 20%')+'</div>'
