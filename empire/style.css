@@ -89,3 +89,16 @@ td:first-child,th:first-child{text-align:left}
 .diplomats td:nth-child(2){font-weight:600;color:#853820}
 dialog{max-height:94dvh}
 @media(max-width:600px){.wire{font-size:12px}.wire button{font-size:11px;padding:5px}dialog select{font-size:12px;padding:8px}}
+.allocation{height:12px;display:flex;overflow:hidden;border-radius:4px;margin:10px 0 4px}
+.allocation span:nth-child(1){background:#1d526d}
+.allocation span:nth-child(2){background:#868342}
+.allocation span:nth-child(3){background:#b96640}
+#allocation{padding:0 2px}
+#allocation .flex{font:600 13px system-ui;margin-bottom:4px}
+.plan p{font-size:14px;margin:6px 0}
+.stocks{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0;font-size:14px}
+.stocks meter{display:block;width:100%;height:12px}
+#timeFace{font-variant-numeric:tabular-nums}
+.wire button span{min-width:0}
+.experiments{min-width:545px!important}
+@media(max-width:580px){.stocks{grid-template-columns:1fr 1fr}.plan .cols,dialog .cols{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}dialog label{letter-spacing:.3px;font-size:10px}}

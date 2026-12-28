@@ -214,6 +214,9 @@ assert(longNodes.book.innerHTML.includes('Begin in August'))
 await pressLong('solo')
 await pressLong('buy:0');await pressLong('buy:2');await pressLong('turn')
 await pressLong('fast')
+assert(longNodes.book.innerHTML.includes('Who owns aviation?'))
+await pressLong('apply')
+await pressLong('fast')
 assert(longNodes.book.innerHTML.includes('What sort of peace'))
 longActions.change({target:{id:'treaty',value:'1'}})
 await pressLong('apply')
@@ -281,3 +284,50 @@ for(const market of [1,2]){
  assert(Math.abs(net/100-summary.score)<1e-6)
  console.log('Market assumption',market,'mean civilian output difference',summary.score)
 }
+
+// Trial allocations, dated policy changes and pacing.
+assert(!sea.longValid({...cfg,army:55,fleet:45}))
+assert(!sea.longValid({...cfg,army:22}))
+assert(sea.longValid({...cfg,army:10,fleet:80,next:4}))
+const firstOnly=lifetime({...cfg,policy:2,next:0})
+const secondOnly=lifetime({...cfg,next:2})
+const isolate=lifetime({...cfg,next:4})
+for(const f of [secondOnly,isolate]){
+ assert.equal(f.w.second,standard.w.second)
+ assert(f.ledger.filter(v=>v.war===2).every(v=>v.activePolicy===2))
+ assert.deepEqual(f.ledger.filter(v=>v.y<1939).map(v=>v.debt),standard.ledger.filter(v=>v.y<1939).map(v=>v.debt))
+}
+assert(firstOnly.ledger.filter(v=>v.war===1).every(v=>v.activePolicy===2))
+assert(isolate.ledger.filter(v=>v.y>=1939).every(v=>!v.plan.credit))
+let research=lifetime({...cfg,army:25,fleet:35,air:1})
+assert.equal(research.ledger[0].plan.aircraft,standard.ledger[0].plan.aircraft)
+assert(research.ledger[5].plan.aircraft>standard.ledger[5].plan.aircraft)
+assert(research.w.plan.land<standard.w.plan.land)
+assert(lifetime({...cfg,estimates:2}).w.plan.extra>0)
+assert(lifetime({...cfg,estimates:0}).w.plan.extra<0)
+for(let pace=0;pace<4;pace++){
+ goLong('trial={...longConfig(),pace:'+pace+'}')
+ await pressLong('solo')
+ let moves=0
+ while(!goLong('ended()')&&moves<33){
+ if(longNodes.book.open)await pressLong('close')
+ await pressLong('fast');moves++
+ }
+ assert.equal(goLong('state.me.r'),33)
+ assert.equal(goLong('state.me.w.debt'),standard.w.debt)
+ console.log('Reference campaign, pace',pace,'multi-year moves',moves)
+}
+await pressLong('returnLeg')
+assert(goLong('state.firstLeg&&state.me.r===0'))
+assert.equal(goLong('state.me.c.seed'),46)
+await pressLong('apply')
+await pressLong('independent')
+assert(longNodes.book.innerHTML.includes('Isolate in second only'))
+await pressLong('close')
+goLong('lastTick=Date.now()-1000;tick()')
+assert(goLong('activeTime>=1000'))
+goLong('state.id="test";state.own=[];lastTick=Date.now()-1000;let beforeTick=activeTime;tick()')
+assert(goLong('activeTime===beforeTick'))
+goLong('state.own=null;pausedClock=true;lastTick=Date.now()-1000;tick()')
+assert(goLong('activeTime===beforeTick'))
+console.log('Programme budgets, delayed production, isolation, clock and matched return game passed')

@@ -54,8 +54,8 @@ function render(){
  const {me:s,rival:b,id,own}=state,h=seaHistory[s.c.era],over=ended(),v=over?s:seaPlan(s,orders),f=over?null:seaCargo(v),ev=s.w?longEvent(s.r):seaEvents[s.r],last=s.ledger.at(-1)
  choicesList=[]
  $('stats').innerHTML=[['Accounts',s.w?Math.min(1946,1914+s.r):over?h.year+s.r/2:(s.r%2?'H2 ':'H1 ')+(h.year+Math.floor(s.r/2))],['Cash',money(v.cash)],['Forecast',f?money(f.net):'Closed'],['Your worth',money(seaValue(v))],[id?'Friend':'Cunard AI',b?money(seaValue(b)):'Waiting']].map(([k,x])=>`<div><small>${k}</small>${x}</div>`).join('')
- $('bar').innerHTML=`<div><small>${page===1?'Great Britain · Inland trade':'Imperial trade · Shipping lanes'}</small>${seaPolicies[s.c.policy]} · ${seaCapital[s.c.navy]}</div><div>${btn('tab:0','Sea routes',page!==1?'on':'')} ${btn('tab:1','Britain',page===1?'on':'')}</div>`
- if(s.w)nationalBar(s,over)
+ $('bar').innerHTML=`<div><small>${page===1?'Great Britain · Inland trade':'Imperial trade · Shipping lanes'}</small>${seaPolicies[s.w?commitment(s.w,s.c):s.c.policy]} · ${seaCapital[s.c.navy]}</div><div>${btn('tab:0','Sea routes',page!==1?'on':'')} ${btn('tab:1','Britain',page===1?'on':'')}</div>`
+ if(s.w){nationalBar(s,over);if(startedClock)tick()}
  draw(v)
  $('news').innerHTML=`<div><small>${over?'Final accounts':'Market news · '+(s.r+1)+' of '+h.rounds}</small><b>${over?result():ev[0]}</b></div><div>${over?'Open Britain vs history to replay your decisions.':ev[1]}${last?'<br>Last profit '+money(last.net)+' · '+last.missed+' unused slots':''}</div>${id?btn('copy','Invite link'):btn('host','Play a friend')}`
  $('tabs').innerHTML=['Shipping','Industry','Fleet','Bank'].map((x,i)=>btn('tab:'+i,x,i===page?'on':'')).join('')
@@ -65,7 +65,7 @@ function render(){
  else if(page===0)html=`<h2>Open a shipping line</h2>${market()}${ports(v)}${row('Free dock slots',f.berths[p])}${row(a[3]+' · base rate',money(a[5])+' / load')}${v.ports[p]?order(v,{k:'ship',m,p,n:0},'Tramp · 3 loads')+order(v,{k:'ship',m,p,n:1},'Cargo liner · 5 loads'):order(v,{k:'port',p})}${v.ports[p]?order(v,{k:'port',p},'Expand docks'):''}<p>Choose a market on the chart. Ships sail every turn. Six loads available per overseas market.</p>${v.ships.length?btn('tab:2','Reassign a ship') :''}`
  else if(page===1)html=`<h2>Ports &amp; factories</h2>${ports(v)}${order(v,{k:'port',p},v.ports[p]?'Add 3 slots':'Build 4 slots')||'Docks complete'}${field('town','Factory town',seaTowns.map(z=>z[0]+' · '+z[3]),t)}<p>Bring ${town[4].toLowerCase()} from ${seaMarkets.find(z=>z[3]===town[4])[0]} to ${seaPorts[p][0]}. A rail link and factory process up to four loads each turn at £16k extra per load before disruption.</p>${order(v,{k:'rail',p,t})||(v.ports[p]?'Rail connected':'Build docks first')}${order(v,{k:'mill',t})||'<p>Factory built</p>'}`
  else if(page===2)html=`<h2>Fleet register</h2>${market()}${ports(v)}<p>Choose a new route above. Each transfer costs £9k.</p>`+v.ships.map((a,n)=>`<h3>${n+1}. ${seaMarkets[a.m][0]} to ${seaPorts[a.p][0]}</h3>${row(f.detail[n].units+' of '+(a.n?5:3)+' slots used',delta(f.detail[n].net))}${order(v,{k:'move',m,p,n},'Transfer here')}`).join('')+(!v.ships.length?'Buy a ship under Shipping.':'')
- else html='<h2>Balance sheet</h2>'+row('Debt · '+f.terms.finance+'% per turn',money(v.loan))+row('Fleet & works at 70%',money(Math.floor(v.cost*.7)))+row('Overheads incl. interest',money(f.overhead))+row('Net forecast',delta(f.net))+order(v,{k:'bank'})+order(v,{k:'repay'})+'<h3>Rival holdings</h3>'+(b?row('Ships / factories / rail',[b.ships.length,b.mills.length,b.rail.length].join(' / '))+seaPolicies[b.c.policy]:'Awaiting friend')
+ else html='<h2>Balance sheet</h2>'+row('Debt · '+f.terms.finance+'% per turn',money(v.loan))+row('Fleet & works at 70%',money(Math.floor(v.cost*.7)))+row('Overheads incl. interest',money(f.overhead))+row('Net forecast',delta(f.net))+order(v,{k:'bank'})+order(v,{k:'repay'})+'<h3>Rival holdings</h3>'+(b?row('Ships / factories / rail',[b.ships.length,b.mills.length,b.rail.length].join(' / '))+seaPolicies[b.w?commitment(b.w,b.c):b.c.policy]:'Awaiting friend')
  $('desk').innerHTML=html
  $('submit').innerHTML=over?btn('new','New campaign','go'):`<small>${orders.length}/2 · ${orders.map(title).join(' · ')||'Select up to two orders'}</small><div class="flex">${btn('undo','Undo','',!orders.length||!!own)}${btn('turn',!b?'Invite friend':own?'Waiting for friend':id?'Seal orders':s.w?'End '+(1914+s.r):'Sail · 6 months','go',!!own)}</div>${f.missed?'<b class="neg">'+f.missed+' empty slots. Check docks and markets.</b>':''}`
 }
@@ -128,9 +128,15 @@ document.addEventListener('change',e=>{
  if(full){
  if(['opening','theory'].includes(id)&&!join)return longSetup({...trial,[id]:x})
  if(id==='scenario')return longSetup({...trial,seed:x?1+Math.floor(Math.random()*999999):46})
- if(!['policy','navy','budget','diplomacy','treaty'].includes(id))return
+ if(!['policy','navy','budget','diplomacy','treaty',...planningKeys].includes(id))return
  const config=book.querySelector('[data-a="apply"]')?state.me.c:trial
- config[id]=x
+ if(id==='army'||id==='fleet'){
+ const other=id==='army'?'fleet':'army'
+ config[id]=10+5*x
+ config[other]=Math.min(config[other],95-config[id])
+ $(other).value=(config[other]-10)/5
+ }else config[id]=x
+ if(['estimates','army','fleet'].includes(id))$('allocation').innerHTML=budgetBar(config)
  if(config===state.me.c){render();if(!state.id)localStorage[save]=JSON.stringify(state)}
  return
  }
@@ -149,10 +155,10 @@ document.addEventListener('change',e=>{
  if(id==='town')t=x
  render()
 })
-function reset(s){
- state=s;if(s.cabinet)s.me.c=s.cabinet;orders=s.own||[];p=0;m=4;t=page=0;join=''
+function reset(s,freshTime=false){
+ startedClock=false;state=s;if(s.cabinet)s.me.c=s.cabinet;orders=s.own||[];p=0;m=4;t=page=0;join=''
  history.replaceState(null,'',location.pathname+(s.id?'#join='+s.id:''))
- book.close();render()
+ book.close();render();beginClock(freshTime)
 }
 async function api(op,id=state.id){
  let res=await fetch('/empire/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,key,op,c:op==='turn'?state.me.c:trial,r:state.me.r,orders})})
@@ -175,7 +181,7 @@ async function sync(op){
  if(poll&&(prior!==state||busy))return
  if(next.me.w&&next.me.r===state.me.r)next.me.c=next.cabinet||state.me.c
  if(next.me.r!==state.me.r||next.own)orders=next.own||[]
- if(JSON.stringify(next)!==JSON.stringify(state)){state=next;render()}
+ if(JSON.stringify(next)!==JSON.stringify(state)){state=next;render();if(next.me.r!==prior.me.r)afterYear()}
  }catch(e){toast(e.message)}finally{if(poll)polling=false;else busy=false}
 }
 document.addEventListener('click',async e=>{
@@ -185,6 +191,10 @@ document.addEventListener('click',async e=>{
  try{
  if(k==='close'){if(join)join='';return book.close()}
  if(k==='guide')return state.me.w?longGuide():guide()
+ if(k==='returnLeg')return returnLeg()
+ if(k==='time')return timePanel()
+ if(k==='pauseClock'){pausedClock=!pausedClock;tick();return book.close()}
+ if(k==='independent')return independence()
  if(k==='cabinet')return cabinet()
  if(k==='apply'){book.close();render();return}
  if(k==='journal')return longReport()
@@ -194,7 +204,7 @@ document.addEventListener('click',async e=>{
  if(k==='compare'){if(state.me.w)return longReport();compareMode=true;return compare()}
  if(k==='new'||k==='host'){compareMode=false;join='';return full?longSetup():setup(seaConfig(),k==='host')}
  if(k==='resume')return reset(JSON.parse(localStorage[save]))
- if(k==='solo'){let s=fresh(trial);localStorage[save]=JSON.stringify(s);return reset(s)}
+ if(k==='solo'){let s=fresh(trial);localStorage[save]=JSON.stringify(s);return reset(s,true)}
  if(k==='create'||k==='join'){
  busy=true
  try{reset(await api(k==='create'?'new':'join',join));if(k==='create')invite()}finally{busy=false}
@@ -213,15 +223,16 @@ document.addEventListener('click',async e=>{
  if(state.id)return sync('turn')
  state.me=seaStep(state.me,orders);state.rival=seaStep(state.rival,seaBot(state.rival));orders=[]
  localStorage[save]=JSON.stringify(state)
- if(state.me.w?.foreign?.fall===1913+state.me.r){render();return foreignOffice()}
- if(state.me.w&&(ended()||state.me.w.armistice===1913+state.me.r||state.me.w.second===1914+state.me.r)){render();return ended()?longReport():cabinet()}
+ if(state.me.w){render();return afterYear()}
  }
  render()
  }catch(e){if(book.open){let err=document.createElement('p');err.textContent=e.message;book.append(err)}else toast(e.message)}
 })
 setInterval(()=>{if(state.id&&!document.hidden&&!ended()&&!book.open)sync('get')},3500)
+for(const signal of ['pointerdown','keydown','wheel','touchstart'])document.addEventListener(signal,()=>{lastAction=Date.now()},{passive:true})
+setInterval(tick,1000)
 async function boot(){
- if(full){$('switch').href='/empire';$('switch').textContent='Short games';document.title='Pax Britannica | The Long Campaign'}
+ if(full){state.me.c={...planningDefaults,...state.me.c};$('switch').href='/empire';$('switch').textContent='Short games';document.title='Pax Britannica | The Long Campaign'}
 
  render()
  if(location.hash.startsWith('#join=')){
@@ -231,6 +242,6 @@ async function boot(){
  else if(data.era===2)longSetup({...longConfig(data.seed),opening:data.opening??0,theory:data.theory??0})
  else setup({...seaConfig(data.era,1,0,data.world),penalty:data.penalty})
  }catch(e){toast(e.message)}
- }else if(!localStorage[save])full?longSetup():setup()
+ }else if(!localStorage[save])full?longSetup():setup();else if(full)beginClock()
 }
 boot()

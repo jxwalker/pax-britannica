@@ -243,11 +243,119 @@ export function foreignYear(w,c,y,rnd){
  return {actions,align,tilt,crisis,headline,bloc:Math.round(f.bloc),barriers:Math.round(f.barriers),pacific:Math.round(f.pacific),credit:Math.round(f.credit)}
 }
 
-export const longConfig=(seed=46,policy=0,navy=0)=>({era:2,seed,policy,navy,opening:0,theory:0,treaty:0,budget:0,diplomacy:0})
-export const longValid=c=>c?.era===2&&Number.isInteger(c.seed)&&c.seed>0&&c.seed<=999999&&['policy','navy','treaty','budget','diplomacy','opening','theory'].every(k=>[0,1,2].includes(c[k]))
-export const longClean=c=>Object.fromEntries(Object.keys(longConfig()).map(k=>[k,c[k]]))
+// Strategic planning uses industrial capacity and financing, not combat resolution.
+// The base budget is already in the primary balance. Only the difference is booked.
+export const planningDefaults={pace:1,next:3,estimates:1,army:40,fleet:40,school:0,air:0,partners:0,response:0}
+export const planningKeys=Object.keys(planningDefaults)
+export const spendingRates=[2,4,7]
+export function planningValid(c){
+ const v={...planningDefaults,...c}
+ return [0,1,2,3].includes(v.pace)&&[0,1,2,3,4].includes(v.next)&&['estimates','school','air','partners','response'].every(k=>[0,1,2].includes(v[k]))&&
+ ['fleet','army'].every(k=>Number.isInteger(v[k])&&v[k]>=10&&v[k]<=80&&v[k]%5===0)&&v.army+v.fleet<=95
+}
+export function initialPlan(){
+ return {land:40,marine:40,labs:20,aircraft:20,training:50,food:100,materials:100,cover:75,
+ importLow:100,creditLow:75,gaps:0,distress:0,concessions:0,forced:0,pact:0,escalated:0,
+ regional:0,regionalYears:0,dislocation:0,extra:0,study:0,production:0,tradeShock:0,dependency:0}
+}
+export function commitment(w,c){
+ const planned=w.war===2&&c.next!=null&&c.next!==3?Math.min(2,c.next):c.policy
+ return w.war&&w.plan?.escalated===w.war&&planned===2?1:planned
+}
+export function planTerms(w,c){
+ const a=w.plan||initialPlan()
+ const noCredit=(c.partners===2||c.next===4&&w.second)&&!a.pact
+ const network=c.partners===1&&!a.pact&&!noCredit
+ const shortfall=Math.max(0,50-a.cover)
+ return {noCredit,network,shortfall,
+ shipping:(a.marine-40)*.22+(a.aircraft-20)*.06-(noCredit?5:network?2:0)-shortfall*.15-a.tradeShock-2*a.concessions,
+ finance:Math.round(shortfall*.12)+(noCredit?2:0)}
+}
+export function planningYear(w,c,y,rnd,access,note){
+ const a=w.plan??=initialPlan(),f=w.foreign,war=w.war
+ const {noCredit,network}=planTerms(w,c),rate=spendingRates[c.estimates],scale=rate/4
+ const share=100-c.army-c.fleet
+ // Money voted today cannot improve today's capacity. Skills and production lag.
+ const oldAir=a.aircraft,oldTraining=a.training
+ a.land=bound(.82*a.land+.18*c.army*scale)
+ a.marine=bound(.85*a.marine+.15*c.fleet*scale)
+ a.training=bound(.82*a.training+.18*[50,80,35][c.school]*Math.sqrt(scale))
+ a.labs=bound(.78*a.labs+.22*share*scale*[1,1.55,.55][c.air])
+ a.aircraft=bound(.76*a.aircraft+.24*(a.pipeline??20))
+ a.pipeline=bound(a.labs*[1,.82,1.08][c.air]+(c.air===2?share*scale*.46:0))
+ a.study+=a.labs/20
+ a.production+=oldAir/20
+ // Regional economic crises can develop without another European war.
+ const pacificRisk=bound((f.pacific-14)/210+w.stress/1000,0,.45)
+ if(!a.regional&&rnd(21)<pacificRisk){
+ a.regional=y;note.push('A Pacific trade crisis begins')
+ }
+ const regional=!!a.regional&&y-a.regional<4
+ if(regional)a.regionalYears++
+ a.tradeShock=regional?Math.round(4+f.pacific*.1):0
+ const credit=noCredit?0:network?6:Math.min(16,f.credit*.3)
+ const pressure=(100-access)*.38+(war?[8,6,3][c.policy]:0)+(regional?8:0)+w.stress*.09
+ a.cover=bound(a.cover+7+credit-pressure)
+ a.creditLow=Math.min(a.creditLow,a.cover)
+ const funding=bound(55+a.cover*.9,50,100)
+ const arrivals=access*funding/100
+ a.food=bound(44+.60*arrivals+(network?5:0)+(noCredit?Math.min(6,(y-1913)*.4):0))
+ a.materials=bound(24+.81*arrivals+(network?2:0))
+ a.importLow=Math.min(a.importLow,a.food,a.materials)
+ const shortage=Math.max(0,80-Math.min(a.food,a.materials))
+ a.gaps+=Number(shortage>0)
+ a.dependency+=Number(!noCredit&&credit>0)
+ a.dislocation+=Number(w.stress>=35)
+ a.distress=shortage>0||a.cover<15?a.distress+1:0
+ // Political coercion is contingent on an external crisis and repeated strain.
+ let demand=false
+ if(war&&c.policy===2&&!a.pact&&a.escalated!==war&&a.distress>=2&&
+ rnd(22)<bound((f.bloc+f.pacific+shortage)/125,0,.9)){
+ demand=true
+ if(c.response===0){a.concessions++;note.push('Britain concedes market rights to remain neutral')}
+ if(c.response===1){a.pact=y;note.push('Britain accepts an external finance pact')}
+ if(c.response===2){a.escalated=war;a.forced=y;note.push('Britain abandons neutrality for Channel defence next year')}
+ a.distress=0
+ }
+ const penalty=demand&&c.response===0?9:0
+ const preparedness=(a.land-40)*.002+(oldTraining-50)*.001
+ const trainingCost=c.school===1?.004:c.school===2?-.002:0
+ const adjustment=(rate-4)/100+trainingCost+(network?.006:noCredit?.009:0)+(c.navy?.004:0)
+ return {rate,share,credit,regional,shortage,penalty,adjustment,preparedness,demand,
+ food:Math.round(a.food),materials:Math.round(a.materials),cover:Math.round(a.cover),
+ aircraft:Math.round(a.aircraft),labs:Math.round(a.labs),training:Math.round(a.training)}
+}
+// Paired choices, made at the first or second outbreak, not a fixed 1939 switch.
+export const independenceCases=[
+ ['Continental in both',{policy:0,next:0,partners:0}],
+ ['Neutral in first only',{policy:2,next:0,partners:0}],
+ ['Neutral in second only',{policy:0,next:2,partners:0}],
+ ['Isolate in second only',{policy:0,next:4,partners:0}],
+ ['Neutral in both',{policy:2,next:2,partners:0}],
+ ['Go it alone throughout',{policy:2,next:2,partners:2,diplomacy:2}]
+]
+export function independenceTrial(c,variant,count=100){
+ const hist=Array(33).fill({policy:c})
+ const totals={war:0,peace:0,shortSecond:0,coverSecond:0,short:0,credit:0,pressure:0,deaths:0,output:0,regional:0}
+ for(let i=1;i<=count;i++){
+ const {w,rows}=longReplay(hist,i,false,variant)
+ const during=rows.filter(r=>r.war===2)
+ totals.shortSecond+=during.some(r=>r.plan.shortage>0)
+ totals.coverSecond+=during.some(r=>r.plan.cover===0)
+ totals.war+=!!w.second;totals.peace+=!w.second
+ totals.short+=w.plan.gaps>0;totals.credit+=w.plan.creditLow<=0
+ totals.pressure+=!!(w.plan.concessions||w.plan.pact||w.plan.forced)
+ totals.deaths+=(w.military+w.civilian)/count;totals.output+=w.civilOutput/count
+ totals.regional+=!!w.plan.regional
+ }
+ return totals
+}
+
+export const longConfig=(seed=46,policy=0,navy=0)=>({...planningDefaults,era:2,seed,policy,navy,opening:0,theory:0,treaty:0,budget:0,diplomacy:0})
+export const longValid=c=>c?.era===2&&planningValid(c)&&Number.isInteger(c.seed)&&c.seed>0&&c.seed<=999999&&['policy','navy','treaty','budget','diplomacy','opening','theory'].every(k=>[0,1,2].includes(c[k]))
+export const longClean=c=>Object.fromEntries(Object.keys(longConfig()).map(k=>[k,c[k]??planningDefaults[k]]))
 export function longStart(){
- return {foreign:foreignStart(),civilOutput:0,security:0,war:1,years:0,pressure:0,balance:0,armistice:0,treaty:'',second:0,end:0,
+ return {plan:initialPlan(),foreign:foreignStart(),civilOutput:0,security:0,war:1,years:0,pressure:0,balance:0,armistice:0,treaty:'',second:0,end:0,
  resentment:0,stress:0,trust:50,radical:0,cohesion:75,influence:75,trade:100,
  debt:650,output:2450,prices:1,forces:350000,military:0,civilian:0,spent:0,aviation:0,ships:0}
 }
@@ -265,14 +373,18 @@ export function longEvent(r){
  return seaEvents[[0,1,2,3,4,12,5,7,8,10,11,13][r%12]]
 }
 export function longTerms(c,w,r){
+ const p=commitment(w,c),pt=planTerms(w,c)
  const y=1914+r,active=w.war>0,share=bound((y-1914)/24,0,1)
  const service=(w.aviation*share+w.ships*(1-share))*.10
- const access=bound(100-w.stress*.16-(active?[9,6,4][c.policy]:0)-(w.foreign?.barriers??0)-(w.foreign?.pacific??0)*.10+service,25,100)
- return {access:Math.round(access),freight:active?[109,112,106][c.policy]:108,
- publicCost:Math.round(5+w.debt/(w.output*w.prices)*3+(active?[8,5,1][c.policy]:0)),
- finance:4+Math.round(w.stress/20+(w.foreign?.burden??0)/18)}
+ const access=bound(100-w.stress*.16-(active?[9,6,4][p]:0)-(w.foreign?.barriers??0)-(w.foreign?.pacific??0)*.10+service+pt.shipping,25,100)
+ return {access:Math.round(access),freight:active?[109,112,106][p]:108,
+ publicCost:Math.round(5+w.debt/(w.output*w.prices)*3+(active?[8,5,1][p]:0)),
+ finance:4+pt.finance+Math.round(w.stress/20+(w.foreign?.burden??0)/18)}
 }
-export function longYear(w,c,y){
+export function longYear(w,chosen,y){
+ const config={...planningDefaults,...chosen}
+ const c={...config,policy:commitment(w,config)}
+ if(config.next===4&&w.second&&y>=w.second){c.partners=2;c.diplomacy=2}
  const rnd=k=>weather(c.seed,y,k),war=w.war,p=c.policy,late=war===2
  const hit=y===1921?16:y>=1929&&y<=1932?[14,24,22,10][y-1929]:0
  const relief=c.budget===1,thrift=c.budget===2,aids=c.diplomacy===1,apart=c.diplomacy===2
@@ -281,6 +393,8 @@ export function longYear(w,c,y){
  const note=[]
  const f=w.foreign??=foreignStart()
  const powers=foreignYear(w,c,y,rnd)
+ const plan=planningYear(w,c,y,rnd,access,note)
+ const a=w.plan
  if(powers.headline)note.push(powers.headline)
  if(hit)note.push('World demand shock +'+shock)
  if(w.armistice===y-1){
@@ -291,10 +405,10 @@ export function longYear(w,c,y){
  w.trust=bound(w.trust+leverage*[0,15,-12][c.treaty]-(bloc?12:0))
  note.push(w.treaty+' agreed')
  }
- w.stress=bound(w.stress*.8+f.barriers*.065+shock+(war?6:0)+(w.resentment>45?2:0)-(relief?3:0)+(thrift?2:0))
+ w.stress=bound(w.stress*.8+plan.shortage*.13+f.barriers*.065+shock+(war?6:0)+(w.resentment>45?2:0)-(relief?3:0)+(thrift?2:0))
  w.trust=bound(w.trust+(aids?2.2:apart?-2.3:0)+(rnd(1)-.5)*7-(w.stress>40?2:0))
- w.aviation=.85*w.aviation+[6,13,2][c.navy]
- w.ships=.85*w.ships+[8,2,13][c.navy]
+ w.aviation=.85*w.aviation+[6,13,2][c.navy]*a.aircraft/20
+ w.ships=.85*w.ships+[8,2,13][c.navy]*a.marine/40
  let outbreakRisk=0
  if(!war&&w.armistice&&!w.second){
  w.resentment=bound(w.resentment+.09*w.stress-(aids?2.6:apart?0:1.1))
@@ -313,35 +427,37 @@ export function longYear(w,c,y){
  w.forces=Math.round(w.forces+(target-w.forces)*(war?.63:.65)*fraction)
  const exposure=(initial+w.forces)/2*fraction
  const intensity=.83+.34*rnd(4)
- const military=war?Math.round(exposure*intensity*(late?[.015,.009,.0006]:[.060,.015,.0005])[p]):0
- const civilian=war?Math.round((late?9800:405)*[1,.92,.045][p]*fraction*intensity*(1+(100-access)/100)):0
+ const military=war?Math.round(exposure*intensity*bound(1-plan.preparedness,0.8,1.2)*(late?[.015,.009,.0006]:[.060,.015,.0005])[p]):0
+ const civilian=war?Math.round((late?9800:405)*[1,.92,.045][p]*fraction*intensity*(1+(100-access)/100)*bound(1-(a.aircraft-20)*.003,0.8,1.1)):0
  w.military+=military;w.civilian+=civilian
  const oldGDP=w.output*w.prices
  w.prices*=war?1+(late?.054:.145)*fraction:1+(w.stress>26?-.021:.009)
  // Gross production includes public wartime output. It is not household welfare.
  const mobilisation=war?[.015,.004,-.003][p]*fraction:0
- w.output*=1+.021+(relief?.005:0)-.00035*w.stress+mobilisation+.0003*(access-94)-f.barriers*.00045
+ w.output*=1+.021+(relief?.005:0)-.00035*w.stress-plan.shortage*.00065+(a.labs-20)*.00006+mobilisation+.0003*(access-94)-f.barriers*.00045
  const gdp=w.output*w.prices
  const interest=Math.round(w.debt*((war?.044:.036)+f.burden*.00012))
  const cost=war?Math.round((exposure*(late?620:540)/1e6+oldGDP*[.113,.078,.012][p]*fraction)*intensity):0
  // An external insurance programme competes with civilian uses of output.
+ const extra=Math.round(gdp*plan.adjustment)
+ a.extra+=extra/w.prices
  const insurance=Math.round(gdp*f.burden*.00072)
  w.security=(w.security??0)+insurance/w.prices
- w.civilOutput=(w.civilOutput??0)+(gdp-cost-insurance)/w.prices
- const aid=insurance+Math.round(gdp*((aids?.009:0)+(relief?.016:0)+(c.navy?.004:0)+(y===w.armistice+1&&c.treaty===1?.055:0)))
+ w.civilOutput=(w.civilOutput??0)+(gdp-cost-insurance-extra)/w.prices
+ const aid=insurance+Math.round(gdp*((aids?.009:0)+(relief?.016:0)+(y===w.armistice+1&&c.treaty===1?.055:0)))
  // Rising debt service prompts additional taxation, capped at 9% of output.
  const levy=Math.round(gdp*bound((w.debt/gdp-2.5)*.08,0,.09))
- const available=levy+Math.round((war?gdp*([.143,.108,.029][p]*fraction+.042):w.debt*.038+Math.min(gdp*.013,w.debt*.025))+gdp*((thrift?.016:0)-w.stress*.0004))
+ const available=levy-extra+Math.round((war?gdp*([.143,.108,.029][p]*fraction+.042):w.debt*.038+Math.min(gdp*.013,w.debt*.025))+gdp*((thrift?.016:0)-w.stress*.0004))
  const opening=w.debt,revenue=Math.min(available,opening+cost+interest+aid)
  w.debt=Math.max(0,opening+cost+interest+aid-revenue)
  w.spent+=cost/w.prices
- w.cohesion=bound(w.cohesion-levy/gdp*55+.055*(80-w.cohesion)-w.stress*.045-(military+civilian)/65000+(relief?1.7:thrift?-1:0))
- w.influence=bound(w.influence-f.burden*.018+.04*(w.trust-w.influence)+(access-92)*.065+(aids?.85:apart?-.7:0)-(war&&p===2?1:0))
+ w.cohesion=bound(w.cohesion-plan.shortage*.15-levy/gdp*55+.055*(80-w.cohesion)-w.stress*.045-(military+civilian)/65000+(relief?1.7:thrift?-1:0))
+ w.influence=bound(w.influence-plan.penalty-f.burden*.018+.04*(w.trust-w.influence)+(access-92)*.065+(aids?.85:apart?-.7:0)-(war&&p===2?1:0))
  w.trade=access
  if(war){
  w.years++
  w.pressure+=(.74+rnd(5)*.55+[.09,.01,-.055][p]+(late?(powers.tilt*.35+(f.credit-32)/600):0))*fraction
- if(war===1)w.balance+=([.49,.11,0][p]+powers.align+(rnd(6)-.5)*1.25)*fraction
+ if(war===1)w.balance+=([.49,.11,0][p]+(p===0?plan.preparedness:0)+powers.align+(rnd(6)-.5)*1.25)*fraction
  if(w.pressure>=(late?5.65:4.25)||(war===1&&f.fall&&f.russiaOut)){
  if(war===1&&f.fall)w.balance=Math.min(-1.26,w.balance)
  if(late)w.end=y
@@ -352,8 +468,8 @@ export function longYear(w,c,y){
  }
  if(!note.length&&outbreakRisk>.05)note.push('Crisis averted · '+Math.round(outbreakRisk*100)+'% model risk')
  if(!note.length)note.push(war?'Mobilisation continues':w.second?'Post-war recovery':w.radical>45?'European tensions rising':'Diplomatic talks continue')
- return {powers,insurance,levy,y,war,military,civilian,interest,cost,aid,revenue,debt:w.debt,gdp:Math.round(gdp),opening,access,forces:w.forces,
- stress:Math.round(w.stress),trust:Math.round(w.trust),radical:Math.round(w.radical),risk:Math.round(outbreakRisk*100),note:note.join('. '),policy:longClean(c)}
+ return {plan,extra,activePolicy:p,powers,insurance,levy,y,war,military,civilian,interest,cost,aid,revenue,debt:w.debt,gdp:Math.round(gdp),opening,access,forces:w.forces,
+ stress:Math.round(w.stress),trust:Math.round(w.trust),radical:Math.round(w.radical),risk:Math.round(outbreakRisk*100),note:note.join('. '),policy:longClean(config)}
 }
 export function longReplay(history,seed,standard=false,override={}){
  const w=longStart(),rows=[]
