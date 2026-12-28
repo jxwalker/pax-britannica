@@ -60,3 +60,7 @@ td:first-child,th:first-child{text-align:left}
 @media(max-width:1050px){header{flex-wrap:wrap}#stats{font-size:16px}nav{gap:4px}nav button{padding:7px}#desk{max-height:none}}
 @media(max-width:800px){main{display:block}header{justify-content:center}#stats{order:3;width:100%}#chart{display:block}svg{min-width:680px}section{padding:8px;flex-wrap:wrap}#desk,#submit{padding:12px 4%}#submit{position:sticky;bottom:0}dialog{padding:14px}.flex{flex-wrap:wrap}table{font-size:11px}#news{font-size:13px}header strong{font-size:19px}header small{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.boat{display:none}}
+@media(max-width:1100px){svg{min-width:0}svg text{font-size:19px}svg .sub{font-size:14px}}
+@media(max-width:800px){#chart svg{min-width:0}#desk .order{padding:7px}#desk p{margin:6px 0;font-size:14px}#desk select{padding:6px}#desk label{margin:6px 0 2px}#desk h2{font-size:22px}#news{gap:8px}#submit{padding:8px 4%}#desk{padding-bottom:24px}}
+@media(max-width:490px){#chart svg{min-width:545px}#chart{overflow-x:auto}#stats{font-size:14px}}
+@media(max-width:490px){#chart svg{min-width:0}svg text{font-size:22px}svg .sub{display:none}}

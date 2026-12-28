@@ -26,3 +26,11 @@ Generate the standalone edition with `node portable.mjs` after building. For onl
 ## The Railway Age
 
 Visit /rail for a separate single-player game against Northern & Eastern. The eight settlements form a fictional English coastal county in August 1914. Track and locomotive orders are priced in thousands of pounds. The company with the greater net asset value after 48 monthly settlements wins. Progress saves to this browser separately from the Cabinet game. The original illustration is embedded in the Worker. The tests include a full winning and losing railway campaign.
+
+## Merchant Lines
+
+Open /empire. Choose a separate 1914 or 1939 campaign against a computer company or create a two-player room. Friends run parallel British economies with the same calendar, external market conditions and initial capital, with independently chosen domestic policies. Each company can make two investments per settlement. A negative cash balance at settlement ends the race. Solvency takes precedence over final net asset value.
+
+The comparison replays settled orders exactly. It allows emergency financing to avoid changing the order history, shows any shortfall, and charges 8% on negative balances immediately before trading. The access threshold is searched in whole percentage points up to 80%. Scenario assumptions and sources are available under Britain vs history. The 1914 and 1939 starts are independent, with half-year accounting periods simplified to two per year. National outcomes are sensitivity inputs scaled against historical data. The model cannot infer casualty reductions or predict geopolitical outcomes.
+
+Physical coastlines in empire/coasts.js are derived from Natural Earth public domain land polygons at 1:110m and 1:50m (https://www.naturalearthdata.com/). The chart uses a cropped equirectangular projection. Routes are schematic. Port investments represent company terminals. Trade prices and demand shocks are fictional. The user interface, deterministic model and room handler are bundled together by assemble.mjs. Merchant Lines rooms share the D1 schema using separate prefixed IDs.
