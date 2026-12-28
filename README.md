@@ -66,3 +66,9 @@ Begin in August 1914 opens 132 abstract quarterly accounting periods. Classic an
 Submit one commercial order and optionally bid for one port per quarter. The winner pays for first call on three cargoes over four quarters, starting immediately. Both players split remaining supply, redistributing any unused share. Ties alternate by market and quarter. Forecasts exclude new bids and rival changes. The AI can see existing fleets and expiring rights but receives no current orders. The year-end shortcut makes no further purchases or bids except explicitly delegated refits. Review the Logbook after using it.
 
 Run npm run build and node test.mjs. The test suite includes a 132-round two-player room, sealed bid checks, supply conservation, annual reconciliation and a full solo UI run.
+
+### Takeovers and British policy
+
+The quarterly Boardroom opens for dealing in 1920. Each company can accumulate four 10% blocks, sell down or offer a 20% premium for all remaining shares from 30%. Deposits stay in escrow for two further quarters. Simultaneous offers cancel. Trustees can place one block with outside investors for an eight-quarter standstill, twice per company, at a fee and founder dilution. Ownership wins the commercial contest. An acquired line still trades and remits dividends to the parent above a working reserve. Both players continue governing their respective Britains through 1946.
+
+The Policy impact panel reprices the same cargo, terminals, capacity, finance balances and processing choices under the standard policy for the same shocks. It does not reoptimise orders or verify that the alternative business could have financed them. Earlier saved games start this comparison on their first new quarter. Prices, financing terms, consolidation rules and political consequences are illustrative.

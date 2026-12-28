@@ -43,7 +43,7 @@ function draw(v){
 }
 function title(o){
  const {k,n,p,m,t}=o
- return ({bid:'Bid '+money(n)+' '+seaMarkets[m]?.[0],project:shippingProjects[t]?.[1],refit:'Refit № '+(n+1),ship:(n?'Liner':'Tramp')+' · '+seaMarkets[m]?.[0],move:'Move ship '+(n+1),rail:'Rail to '+seaTowns[t]?.[0],port:seaPorts[p]?.[0]+' docks',mill:seaTowns[t]?.[3],bank:'Draw £100k',repay:'Repay £100k'})[k]
+ return ({city:cityNames[t]+(t===7?' · '+seaMarkets[m]?.[0]:''),bid:'Bid '+money(n)+' '+seaMarkets[m]?.[0],project:shippingProjects[t]?.[1],refit:'Refit № '+(n+1),ship:(n?'Liner':'Tramp')+' · '+seaMarkets[m]?.[0],move:'Move ship '+(n+1),rail:'Rail to '+seaTowns[t]?.[0],port:seaPorts[p]?.[0]+' docks',mill:seaTowns[t]?.[3],bank:'Draw £100k',repay:'Repay £100k'})[k]
 }
 let choicesList=[]
 function order(v,o,label=title(o)){
@@ -51,6 +51,7 @@ function order(v,o,label=title(o)){
  if(price===null)return ''
  const live=v.q!=null
  let after=live?exchangePlan(v,[o]):seaPlan(v,[o]),id=choicesList.push(o)-1
+ if(after&&o.k==='city'&&o.t===7)after.city.ports.push(o.m)
  const estimate=a=>live?exchangeCargo(a,state.rival||exchangeStart(v.c,1)).net:seaCargo(a).net
  return btn('buy:'+id,`<span>${money(Math.abs(price))}</span>${label}${after?'<br><small>Profit change '+delta(estimate(after)-estimate(v))+'</small>':''}`,'order',!after||(live?orders.some(a=>a.k!=='bid'):orders.length>=2)||!!state.own)
 }
@@ -62,7 +63,7 @@ function render(){
  $('stats').innerHTML=[['Accounts',live&&!over?(1914+s.r)+' Q'+(s.q+1):s.w?Math.min(1946,1914+s.r):over?h.year+s.r/2:(s.r%2?'H2 ':'H1 ')+(h.year+Math.floor(s.r/2))],['Cash',money(v.cash)],[live?'Est. / qtr':'Forecast',f?money(f.net):'Closed'],['Your worth',money(seaValue(v))],[id?'Friend':'Cunard AI',b?money(seaValue(b)):'Waiting']].map(([k,x])=>`<div><small>${k}</small>${x}</div>`).join('')
  $('bar').innerHTML=`<div><small>${page===1?'Great Britain · Inland trade':'Imperial trade · Shipping lanes'}</small>${seaPolicies[s.w?commitment(s.w,s.c):s.c.policy]} · ${seaCapital[s.c.navy]}</div><div>${btn('tab:0','Sea routes',page!==1?'on':'')} ${btn('tab:1','Britain',page===1?'on':'')}</div>`
  if(live)$('bar').innerHTML='<div class="flags"><b>◆ You · '+v.ships.length+'</b> <b>◆ '+(id?'Friend':'Cunard')+' · '+(b?.ships.length||0)+'</b></div><div>'+btn('tab:0','Sea routes',page!==1?'on':'')+btn('tab:1','Britain',page===1?'on':'')+btn('manifest','Logbook')+'</div>'
- if(s.w){nationalBar(s,over);if(startedClock)tick()}
+ if(s.w){nationalBar(s,over);if(live)$('nation').innerHTML+=cityBar(s,b);if(startedClock)tick()}
  draw(v)
  $('news').innerHTML=`<div><small>${over?'Final accounts':'Market news · '+(s.r+1)+' of '+h.rounds}</small><b>${over?result():ev[0]}</b></div><div>${over?'Open Britain vs history to replay your decisions.':ev[1]}${last?'<br>Last profit '+money(last.net)+' · '+last.missed+' unused slots':''}</div>${id?btn('copy','Invite link'):btn('host','Play a friend')}`
  $('tabs').innerHTML=['Shipping','Industry','Fleet','Bank'].map((x,i)=>btn('tab:'+i,x,i===page?'on':'')).join('')
@@ -80,6 +81,7 @@ function render(){
 }
 function result(){
  const {me:a,rival:b}=state
+ if(a.city?.control)return a.city.control===1?'Victory · you own both lines':'Defeat · your line was acquired'
  if((a.cash<0)!==(b.cash<0))return a.cash<0?'Insolvent · defeat':'Rival insolvent · victory'
  return seaValue(a)>seaValue(b)?'Victory by '+money(seaValue(a)-seaValue(b)):seaValue(a)===seaValue(b)?'Draw':'Defeat by '+money(seaValue(b)-seaValue(a))
 }
@@ -146,7 +148,7 @@ document.addEventListener('change',e=>{
  $(other).value=(config[other]-10)/5
  }else config[id]=x
  if(['estimates','army','fleet'].includes(id))$('allocation').innerHTML=budgetBar(config)
- if(config===state.me.c){render();if(!state.id)localStorage[save]=JSON.stringify(state)}
+ if(config===state.me.c){if(state.me.city&&!exchangePlan(state.me,orders)){orders=[];toast('Credit changed. Please review your orders.')}render();if(!state.id)localStorage[save]=JSON.stringify(state)}
  return
  }
  let c={...trial,[id]:x}
@@ -221,6 +223,7 @@ document.addEventListener('click',async e=>{
  }
  if(k==='copy')return invite()
  if(k==='clipboard'){ $('url').select();await navigator.clipboard.writeText($('url').value);e.target.textContent='Copied';return }
+ if(k==='tab'&&x===6&&ended())return policyBridge()
  if(k==='tab'||k==='m')$('desk').scrollTop=0
  if(k==='tab')page=x
  if(k==='m'){m=x;page=0}
@@ -230,6 +233,7 @@ document.addEventListener('click',async e=>{
  localStorage['pax.clerk']=localStorage['pax.clerk']==='on'?'off':'on'
  render();return
  }
+ if(k==='bridge')return policyBridge()
  if(k==='manifest')return manifests()
  if(k==='buy'&&state.me.q!=null&&!state.own&&choicesList[x]?.k==='bid')orders=orders.filter(o=>o.k!=='bid')
  if(k==='buy'&&!state.own&&orders.length<2&&choicesList[x])orders.push(choicesList[x])
@@ -239,6 +243,7 @@ document.addEventListener('click',async e=>{
  if(state.id)return sync('turn')
  if(state.me.q!=null){
  sailQuarter()
+ if(state.me.city?.offer){page=6;$('desk').scrollTop=0}
  localStorage[save]=JSON.stringify(state);render()
  if(!state.me.q)afterYear()
  return
@@ -306,7 +311,8 @@ function exchangeDesk(v,b,f){
  const forecast=row('Cargo available',item.lots+' loads · '+money(item.rate)+'/load')+row('Your space / '+rival,f.loads[m]+' / '+f.theirs[m])+row('Expected aboard',f.shares[m]+(f.shares[m]===1?' load':' loads'))
  const portList=field('port','Home port',seaPorts.map(([n],i)=>n+(v.ports[i]?' · '+f.berths[i]+' free':' · unbuilt')),p)
  let html=''
- if(page===0){
+ if(page===6)html=boardroom(v,b)
+ else if(page===0){
   html=`<h2>Freight exchange</h2>${market()}${forecast}${auction}${portList}
   ${v.ports[p]?order(v,{k:'ship',p,m,n:0},'Tramp · 3 loads')+order(v,{k:'ship',p,m,n:1},'Liner · 5 loads'):''}
   ${order(v,{k:'port',p},v.ports[p]?'Expand docks':'Build docks')}
@@ -317,7 +323,7 @@ function exchangeDesk(v,b,f){
    '<h3>№ '+(n+1)+' · '+label(a.m)+' to '+seaPorts[a.p][0]+'</h3>'+row(units+' loaded · '+Math.floor(age/4)+' years',delta(net))+
    order(v,{k:'move',m,p,n},'Transfer to '+label(m))+order(v,{k:'refit',n},'Refit · save '+money(3*Math.floor(age/12))+'/qtr')).join('')||'<p>Buy your first ship under Shipping.</p>'
  }else if(page===4){
-  html='<h2>Capital projects</h2>'+shippingProjects.map(([y,name,cost,desc],t)=>'<h3>'+name+'</h3><p>'+desc+'</p>'+(v.projects.includes(t)?'In service':order(v,{k:'project',t},'Invest in '+name)||'From '+y+' · '+money(cost))).join('')
+  html='<h2>Overseas terminals</h2>'+market()+(v.city?.ports.includes(m)?'Terminal in service':order(v,{k:'city',t:7,m},'Develop '+label(m))||'Assign a ship to this route first.')+'<p>Handling earns £6k extra per load before trade disruption. Both lines can develop facilities.</p><h2>Capital projects</h2>'+shippingProjects.map(([y,name,cost,desc],t)=>'<h3>'+name+'</h3><p>'+desc+'</p>'+(v.projects.includes(t)?'In service':order(v,{k:'project',t},'Invest in '+name)||'From '+y+' · '+money(cost))).join('')
  }else if(page===5){
   html='<h2>Market returns</h2><p>Select a port to trade. Columns show available loads, your capacity and the rival’s capacity.</p>'+
    lines.map(a=>btn('m:'+a.i,label(a.i)+(a.hot?' ✦':'')+' · '+money(a.rate)+'<span>'+[a.lots,f.loads[a.i],f.theirs[a.i]].join(' / ')+'</span>','order '+(a.loss?'danger':''))).join('')+
@@ -338,7 +344,8 @@ function exchangeDesk(v,b,f){
  const lost=last?.lost.map((a,i)=>a?label(i)+' '+a:'').filter(Boolean).join(', ')
  const result=last?.awards.map(a=>(a.seat===v.seat?'You':rival)+' won '+label(a.m)+' at '+money(a.n)).join(' · ')
  const move=b?.cargoLog.at(-1)?.orders.find(o=>o.k!=='bid')
- const headline=last?[result,lost?rival+' took '+lost:'',move?rival+' · '+(move.k==='move'?'Moved to '+label(move.m):title(move)):'',last.rescue?'Rescue '+money(last.rescue):''].filter(Boolean).join(' · ')||'Steady trading':'Select a port, buy a ship and sail. Watch rival routes in coral.'
+ const notice=state.me.city?.events.filter(e=>e.j===j-1).map(e=>(e.i===v.seat?'You':rival)+' · '+e.text).join(' · ')
+ const headline=last?[notice,result,lost?rival+' took '+lost:'',move&&move.k!=='city'?rival+' · '+(move.k==='move'?'Moved to '+label(move.m):title(move)):'',last.rescue?'Rescue '+money(last.rescue):''].filter(Boolean).join(' · ')||'Steady trading':'Select a port, buy a ship and sail. Watch rival routes in coral.'
  $('news').innerHTML='<div><small>'+(last?'Last quarter · '+money(last.net)+' operating profit':'First sailing')+'</small><b>'+headline+'</b></div>'+btn('m:'+pick.i,label(pick.i)+' boom · '+money(pick.rate))+(threat?btn('m:'+threat.i,label(threat.i)+' · '+threat.loss+' at risk','on'):'')
  const clerk=localStorage['pax.clerk']==='on'
  const pending=clerk&&!state.own&&standingRefit(state.me,orders)
@@ -370,4 +377,74 @@ function manifests(){
  (e.orders.filter(o=>o.k!=='bid').map(title).join('')||'Idle')+'</td><td>'+(b?.cargoLog[e.j]?.orders.filter(o=>o.k!=='bid').map(title).join('')||'Idle')+'</td><td>'+
  e.bids.map((a,i)=>a?name(i)+' '+seaMarkets[a.m][0]+' '+money(a.n)+(e.awards.some(z=>z.seat===i)?' ✦':''):'').filter(Boolean).join('<br>')+
  '</td><td>'+e.blocked+'</td><td>'+money(e.net)+'</td></tr>').join('')+'</table></div>')
+}
+
+function cityBar(s,b){
+ const a=s.city
+ if(!a||!b)return ''
+ const bid=a.offer,other=state.id?'Friend':'Cunard',attack=bid?.by===b.seat
+ const msg=bid?(attack?'Hostile offer':'Offer lodged')+' · '+money(bid.price)+' · closes '+cityDate(bid.due):
+ a.control===1?other+' acquired · dividends '+money(a.income):a.control===-1?other+' owns your line · paid '+money(a.paid):
+ 'Your stake in '+other+' '+a.stake+'%  ·  Their stake in you '+a.incoming+'%'
+ const risk=attack||!a.control&&a.incoming>=30
+ return '<div class="citywire '+(risk?'warn':'')+'">'+btn('tab:6',ended()?'Final review':risk?'Defend control':'Boardroom',page===6?'on':'')+'<strong>'+msg+'</strong>'+btn('bridge','Policy impact '+money(s.policyMargin||0))+'</div>'
+}
+function boardroom(v,other){
+ const a=v.city
+ if(!other||!a)return '<p>Waiting for a second company.</p>'
+ const {j,rate,limit,tender,access,credit,crisis}=cityTerms(v),rival=state.id?'Friend':'Cunard'
+ const offer=a.offer,attack=offer?.by===other.seat
+ const block=(n,label=cityNames[n],port)=>{const o={k:'city',t:n,...(port==null?{}:{m:port})},price=cityPrice(v,n,port)
+  if(price===null)return ''
+  const id=choicesList.push(o)-1
+  return btn('buy:'+id,'<span>'+(price<0?'+':'')+(price?money(Math.abs(price)):'')+'</span>'+label,'order',price>v.cash||!!state.own||orders.some(o=>o.k!=='bid'))
+ }
+ const rivalName=i=>i===v.seat?'You':rival
+ const pressure=a.incoming>=30&&!a.control
+ let h='<small>London · '+cityDate(j)+'</small><h2>Boardroom</h2>'
+ if(j<24)h+='<p>Share dealing opens in 1920. Build earnings and cash reserves now. Terminals are available under Works.</p>'
+ if(a.control){
+  h+='<div class="sale"><small>'+cityDate(a.closed.j)+' · completed</small><h3>'+(a.control===1?'You own '+rival:rival+' owns your line')+'</h3><p>The subsidiary continues trading. The parent receives '+(a.control===1?a.payout:other.city.payout)+'% of positive operating profits above a £150k cash reserve. Keep governing Britain through 1946.</p>'+row('Dividends to date',money(a.paid+a.income))+block(8,'Set dividend 65%')+block(9,'Set dividend 20%')+'</div>'
+ }else{
+  h+='<div class="stakes"><div><small>You own</small><strong>'+a.stake+'%</strong> of '+rival+'</div><div><small>They own</small><strong>'+a.incoming+'%</strong> of you</div></div>'
+  if(offer)h+='<div class="sale"><small>'+ (attack?'Hostile offer':'Your cash offer')+'</small><h3>'+money(offer.price)+' in escrow</h3><p>Closes at the end of '+cityDate(offer.due)+'. '+(attack?(a.trusts<2?'Place shares with trustees to block the bid.':'Trustee placements exhausted. The board must accept.'):'The rival can still block the deal.')+'</p></div>'
+  else if(pressure)h+='<p class="neg">'+rival+' has the votes to launch an offer. Watch their cash.</p>'
+  if(a.blocked>j)h+='<p>Protected until '+cityDate(a.blocked)+'.</p>'
+  h+=block(3,'Block with trustees')
+  if(a.incoming>=20)h+='<p>Trustees buy back 10 points and bar bids for eight quarters. You pay a 4% fee and lose five points of shareholder value. '+(2-a.trusts)+' placements left.</p>'
+  h+=row('Your quotation',money(a.quote))+row(rival+' quotation',money(a.target))+row('Their cash',money(other.cash))
+  if(a.freeze>j)h+='<p>Purchases suspended until '+cityDate(a.freeze)+'.</p>'
+  if(!offer)h+=block(0,'Buy 10% of '+rival)+block(1)+block(2,'Buy out '+rival)+row('Remaining shares + 20% premium',money(tender))+
+   '<p>Build a 30% stake to make a cash offer. A 40% stake reduces the final cheque. Both boards have two quarters to respond. Cross bids cancel. Final offers close for entry after 1946 Q2.</p>'
+ }
+ h+='<h3>Merchant bank</h3>'+row(credit,access+'% access')+row('Bonds outstanding / ceiling',money(a.bonds)+' / '+money(limit))+row('Annual floating interest',rate+'%')+
+ block(5)+block(6)+block(4)+row('Founders retain',100-10*a.issues-5*a.trusts+'%')+
+ '<p>Equity raises 10% of your quotation and dilutes founder value by ten points. Two issues allowed. '+(crisis?'The credit squeeze cuts lending. ':'')+'Bonds depend on British trade access and overseas credit. Interest accrues quarterly.</p>'+
+ btn('bridge','Compare Britain with standard policy','ink')+
+ '<details><summary>How control is scored</summary><p>Control wins the boardroom contest. Otherwise compare founder wealth. Quotes use cash, 70% of assets and 80% of the last four quarters of earnings less debts. Stakes are marked separately. After a takeover, cross holdings cancel and both lines trade separately. These are game rules, not historical company valuations.</p></details>'+
+ '<h3>City notices</h3>'+a.events.slice(-10).reverse().map(e=>'<p><b>'+cityDate(e.j)+' · '+rivalName(e.i)+'</b><br>'+e.text+'</p>').join('')
+ return h
+}
+function policyBridge(){
+ const s=state.me,a=s.city,w=s.w,ref=s.reference||longStart(),d=cityTerms(s)
+ const standard={...s,c:{...longConfig(s.c.seed),opening:s.c.opening,theory:s.c.theory},w:ref}
+ const r=cityTerms(standard),deaths=w=>num(w.military+w.civilian)
+ const compare=(name,x,y)=>'<tr><td>'+name+'</td><td>'+x+'</td><td>'+y+'</td></tr>'
+ const total=s.cargoLog.filter(e=>e.benchmark!=null)
+ const actual=total.reduce((t,e)=>t+e.net,0)
+ modal(`<small>Cabinet &amp; commerce · ${total.length} quarters repriced</small><h2>What did British policy cost your line?</h2>
+ <p>${money(Math.abs(s.policyMargin||0))} ${(s.policyMargin||0)<0?'lower':'higher'} cumulative operating profit under your policy. Same ships, ports, projects and cargoes. The comparison changes national conditions only.</p>
+ <table><tr><th>Through ${s.r?1913+s.r:'opening 1914'}</th><th>Your Britain</th><th>Standard policy</th></tr>
+ ${compare('Operating profit',money(actual),money(actual-(s.policyMargin||0)))}
+ ${compare('Trade access now',d.access+'%',r.access+'%')}
+ ${compare('Bond ceiling now',money(d.limit),money(r.limit))}
+ ${compare('Bond interest now',d.rate+'%',r.rate+'%')}
+ ${compare('Second war began',w.second||'None',ref.second||'None')}
+ ${compare('UK deaths',deaths(w),deaths(ref))}
+ ${compare('National debt',pounds(w.debt),pounds(ref.debt))}
+ ${compare('Social cohesion',num(w.cohesion),num(ref.cohesion))}
+ ${compare('Influence',num(w.influence),num(ref.influence))}</table>
+ <p>Standard policy follows the continental commitment with the same world shocks. These figures come from the game. They cannot establish what would have happened historically. Credit comparisons hold the company quotation fixed. Operating profit includes financing costs, excludes share deals, concessions and dividends, and assumes the same orders were possible. National figures close once a year.</p>
+ <p>${a.control===1?'You acquired the other line.':a.control===-1?'Your board lost control.':'Both firms remain independent.'} Your corporate result carries no bonus in the national accounts.</p>
+ ${btn('journal','National accounts','go')} ${btn('audit','Test assumptions')}`)
 }

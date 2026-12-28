@@ -9,7 +9,7 @@ function longSetup(c=longConfig()){
  book.scrollTop=0
  trial={...planningDefaults,...c};c=trial
  modal(`<small>Merchant Lines · The long campaign</small><h2>${join?'Join a friend':'Britain, 1914–1946'}</h2>
- <p>Freight exchange · 132 quarterly sailings. Compete for cargo and bid against Cunard or a friend. Cabinet meets annually. Classic keeps the original 33 annual turns.</p>
+ <p>Freight exchange · 132 quarterly sailings. Compete for cargo, open terminals and buy out Cunard or a friend. The Boardroom opens for dealing in 1920. Cabinet meets annually. Classic keeps the original 33 annual turns.</p>
  ${field('pace','Cabinet reviews',paceNames,c.pace)}
  ${cabinetFields(c,false)}
  <details><summary>Service budgets, aircraft and overseas credit</summary>${planningFields(c)}</details>
@@ -46,8 +46,9 @@ function cabinet(){
 function advanceYears(){
  if(state.id||ended())return
  if(state.me.q!=null){
- do{sailQuarter()}while(state.me.q)
- localStorage[save]=JSON.stringify(state);render();afterYear();return
+ do{sailQuarter()}while(state.me.q&&!state.me.city?.offer)
+ if(state.me.city?.offer)page=6
+ localStorage[save]=JSON.stringify(state);render();if(!state.me.q)afterYear();return
  }
  for(let i=0;i<(state.me.c.pace>=2?2:5)&&!ended();i++){
  const s=state.me
@@ -60,7 +61,7 @@ function advanceYears(){
  afterYear()
 }
 function longGuide(){
- if(state.me.q!=null)return modal('<h2>Beat the rival by 1946</h2><p>Company value is cash plus 70% of capital assets less debt and rescue penalties. Britain has a separate national verdict.</p><h3>First sailing</h3><p>Pick a port in Prices, buy a tramp in Shipping and sail. You get one business order plus one optional sealed bid each quarter. Sail to year end skips later orders while Cunard keeps trading. Auto refit uses any spare order for the oldest eligible ship at £32k, keeping £100k in reserve. Switch it off to hold cash.</p><h3>Compete for cargo</h3><p>Both fleets draw on the same supply. A winning bid reserves first call on three loads for four quarters including this one. The rest is shared, with unused loads redistributed. Ties rotate by port and quarter. Only winners pay. Forecasts assume unchanged rival orders and exclude the pending auction. Watch the logbook for the actual outcome.</p><h3>Invest</h3><p>Fleet lets you transfer or refit ships. Age adds £3k per quarter every three years. Connect a British factory by rail to the correct landing port to increase revenue. Works unlocks capital projects. Receivers charge double the value of any rescue. National policy settles at year end.</p>')
+ if(state.me.q!=null)return modal('<h2>Beat the rival by 1946</h2><p>Win by acquiring your opponent, or finish with more founder wealth if both remain independent. From 1920 open Boardroom to buy shares. At 30% you can offer cash for the rest. Defend your own line with trustees. Policy impact compares the same voyages under standard British choices. Britain has a separate national verdict.</p><h3>First sailing</h3><p>Pick a port in Prices, buy a tramp in Shipping and sail. You get one business order plus one optional sealed bid each quarter. Sail to year end skips later orders while Cunard keeps trading. Auto refit uses any spare order for the oldest eligible ship at £32k, keeping £100k in reserve. Switch it off to hold cash.</p><h3>Compete for cargo</h3><p>Both fleets draw on the same supply. A winning bid reserves first call on three loads for four quarters including this one. The rest is shared, with unused loads redistributed. Ties rotate by port and quarter. Only winners pay. Forecasts assume unchanged rival orders and exclude the pending auction. Watch the logbook for the actual outcome.</p><h3>Invest</h3><p>Fleet lets you transfer or refit ships. Age adds £3k per quarter every three years. Connect a British factory by rail to the correct landing port to increase revenue. Works unlocks capital projects. Receivers charge double the value of any rescue. National policy settles at year end.</p>')
 
  modal(`<h2>Two balance sheets</h2><p>Build the more valuable company by the end of 1946. The national accounts show separately whether that success was good for Britain. A receivership keeps the timeline going, but each pound of rescue money costs two pounds of equity.</p>
  <h3>First orders</h3><p>Buy a Bombay tramp and expand Liverpool. End the year. Under Industry, connect Liverpool to Manchester and build a cotton mill. Fleet lets you reassign ships. You have two orders a year. Each overseas market supplies six loads, allocated in purchase order.</p>
@@ -94,6 +95,7 @@ function longReport(){
  <p>${w.armistice?'First armistice in '+w.armistice+'. '+(w.treaty||'Settlement pending')+'. ':'The first war continues. '}${s.r?deaths(w)===deaths(a)&&w.debt===a.debt?'Deaths and debt match standard policy.':diff(deaths(w)-deaths(a),'UK deaths')+' and '+pounds(Math.abs(w.debt-a.debt))+(w.debt<=a.debt?' less':' more')+' debt than standard policy.':'Settle a year to see the consequences.'}</p>
  <div class="flex">${btn('powers','Foreign Office','ink')}${btn('audit','Test assumptions','go')}</div>
  ${s.q!=null&&rival?'<h3>'+(ended()?result():'Shipping returns')+'</h3>'+row('Freight carried · you / rival',s.total+' / '+rival.total)+row('Loads lost to competition',s.blocked+' / '+rival.blocked)+row('Priority bids won',s.won+' / '+rival.won)+btn('manifest','Open shipping logbook'):''}
+ ${s.city?btn('bridge','Policy impact · '+money(s.policyMargin||0),'ink')+(s.city.closed?'<p>'+cityDate(s.city.closed.j)+' · closing payment '+money(s.city.closed.price)+' · dividends '+money(s.city.paid+s.city.income)+'</p>':''):''}
  ${sessionReport(s)}
  ${btn('independent','Supply, credit and isolation scenarios')}
  ${chart}<table><tr><th>Simulated Britain</th><th>Your path</th><th>Standard policy</th></tr>

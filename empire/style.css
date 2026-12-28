@@ -117,3 +117,12 @@ dialog{max-height:94dvh}
 #submit .flex+.flex{margin-top:7px}
 #news button{flex-shrink:0}
 @media(max-width:1050px){#news{flex-wrap:wrap}}
+.citywire,.stakes{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.citywire{padding:6px 2%;background:#153e40;border-block:1px solid #ba9e67;color:#f8e6ba;font:600 13px system-ui}
+.citywire.warn{background:#783626;color:white}
+.citywire button{padding:6px 9px}
+.stakes{margin:12px 0;background:#183b42;color:#f2dfb4;border:3px double #bc965b;padding:12px}
+.stakes>div{flex:1}
+.stakes strong{display:block;font:32px Georgia;color:#fff0cc}
+#desk>.sale h3{margin:6px 0}
+@media(max-width:900px){.citywire{flex-wrap:wrap}.citywire strong{order:3;width:100%}}

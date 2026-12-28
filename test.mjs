@@ -370,7 +370,7 @@ await pressLong('exchange')
 await pressLong('apply')
 await pressLong('buy:4')
 assert(longNodes.chart.innerHTML.includes('animateMotion'))
-for(let i=0;i<33;i++){
+for(let i=0;i<132&&!goLong('ended()');i++){
  if(longNodes.book.open)await pressLong('close')
  await pressLong('fast')
 }
@@ -400,10 +400,50 @@ for(let i=0;i<4;i++){
 assert.equal(goLong('state.me.refits'),1)
 console.log('Logbook, headline, delegated refits and cash limits passed')
 assert(longNodes.submit.innerHTML.includes('Auto refit · on'))
-for(let i=4;i<33;i++){
+for(let i=4;i<132&&!goLong('ended()');i++){
  await pressLong('fast')
- if(longNodes.book.open&&i<32)await pressLong('close')
+ if(longNodes.book.open&&!goLong('ended()'))await pressLong('close')
 }
 assert.equal(goLong('state.me.r'),33)
 assert(Number.isFinite(goLong('seaValue(state.me)')))
 console.log('Completed delegated campaign',goLong('state.me.refits'),'refits')
+
+// A takeover must settle identically whichever side files. A defence returns
+// escrow, removes one block and bars purchases for the next eight quarters.
+const city=t=>({k:'city',t})
+const boards=()=>[0,1].map(i=>{
+ const s=sea.exchangeStart(cfg,i)
+ s.cash=2000;s.r=10;s.city.quote=s.city.target=2000
+ s.city.stake=s.city.incoming=30
+ return s
+})
+for(let seat of [0,1]){
+ const other=1-seat
+ const by=(i,t)=>[0,1].map(k=>k===i?[city(t)]:[])
+ const open=sea.settleExchange(boards(),by(seat,2))
+ assert.equal(open[seat].city.offer.price,1680)
+ assert(open[seat].city.quote>1900)
+ assert.equal(sea.cityPrice(open[seat],2),null)
+ const wait=sea.settleExchange(open,[[],[]])
+ const acquired=sea.settleExchange(wait,[[],[]])
+ assert.equal(acquired[seat].city.stake,100)
+ assert.equal(acquired[other].city.control,-1)
+ assert.equal(sea.cityPrice(acquired[other],0),null)
+ const blocked=sea.settleExchange(wait,by(other,3))
+ assert.equal(blocked[seat].city.offer,null)
+ assert.equal(blocked[seat].city.stake,20)
+ assert(blocked[seat].cash>1900)
+ assert.equal(sea.cityPrice(blocked[seat],0),null)
+ assert.equal(blocked[seat].city.freeze-sea.voyageNo(blocked[seat]),8)
+}
+const crossed=sea.settleExchange(boards(),[[city(2)],[city(2)]])
+assert(crossed.every(x=>!x.city.offer&&x.cash>1900))
+assert.equal(exchangeMatch.me.policyMargin,0)
+assert.deepEqual(exchangeMatch.me.reference,standard.w)
+assert.equal(sea.exchangePlan(boards()[0],[city(999)]),null)
+const cityLoan=sea.settleExchange(boards(),[[city(5)],[city(4)]])
+assert.equal(cityLoan[0].city.bonds,500)
+assert.equal(cityLoan[1].city.issues,1)
+await pressLong('bridge')
+assert(longNodes.book.innerHTML.includes('Operating profit'))
+console.log('Takeovers, trustees, escrow, credit and policy comparison passed')
