@@ -53,7 +53,8 @@ async function room(req,db){
 }
 export default {async fetch(req,env){
  let path=new URL(req.url).pathname
+ if(path==='/empire/room'){try{return await seaRoom(req,env.DB)}catch{return reply('Shipping office unavailable',503)}}
  if(path==='/room'){try{return await room(req,env.DB)}catch(e){console.error(e.message);return reply('The telegraph is unavailable. Please try again.',503)}}
  if(path in pictures&&Object.hasOwn(pictures,path))return new Response(picture(path),{headers:{'Content-Type':'image/webp','Cache-Control':'public,max-age=86400'}})
- return new Response(path==='/rail'||path==='/rail/'?rail:page,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}})
+ return new Response(['/empire','/empire/'].includes(path)?atlas:path==='/rail'||path==='/rail/'?rail:page,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}})
 }}

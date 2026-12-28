@@ -13,7 +13,7 @@ function update(){
  el('funds').innerHTML=[['Cash',currency(s.cash[0])],['Net / month','<span class="'+(s.last[0]>=0?'mint':'red')+'">'+currency(s.last[0])+'</span>'],['Your value',currency(worth(s))],['Rival',currency(worth(s,1))]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
  el('clock').innerHTML=[0,1,2,4].map(v=>action('speed:'+v,['Pause','1×','2×','','4×'][v],v===speed?'active':'',!!s.end)).join('')+action('next','+1 month','',!!s.end)
  el('wire').textContent=(s.end||event(s)[0])+'  ◆  '+s.news[0]
- el('tools').innerHTML=action('help','Guide')+action('restart','New game')+'<a href="/">Cabinet game</a>'
+ el('tools').innerHTML=action('help','Guide')+action('restart','New game')+'<a href="/empire">Empire shipping ↗</a>'
  el('zoom').innerHTML=action('minus','−')+action('fit','Fit')+action('plus','+')
  el('pages').innerHTML=['Build','Fleet','Contracts','Bank'].map(v=>action('page:'+v,v,v===page?'active':'')).join('')
 }

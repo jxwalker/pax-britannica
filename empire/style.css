@@ -1,0 +1,62 @@
+*{box-sizing:border-box}
+body{margin:0;background:#082833;color:#f7edd0;font:15px/1.4 Georgia,serif;--brass:#eac07b;--dark:#113844;--paper:#f6ecd3;--wine:#8c3824}
+header,section,nav,#stats,#tabs,.row,.flex{display:flex;align-items:center;gap:10px;justify-content:space-between}
+header{padding:14px 2%;background:#0b2c36;border-bottom:3px double #c8a56e}
+header strong,h1,h2,h3{font-weight:normal;margin:0;line-height:1.16}
+header strong{font-size:clamp(21px,2vw,34px);color:var(--brass)}
+small,label,button,select,input,#tabs,a{font:600 12px/1.4 system-ui,sans-serif}
+small,label{display:block;letter-spacing:1.3px;text-transform:uppercase;font-size:10px}
+header small,article small{color:var(--brass)}
+header>div:first-child small{text-align:center;letter-spacing:4px}
+#stats{gap:2.1vw;font-size:20px;font-variant-numeric:tabular-nums}
+button,select,input{border:1px solid #ad966b;border-radius:4px;padding:10px;color:var(--dark);background:#fffaec;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.1);box-shadow:0 1px 5px #582e1355}
+nav button,article button{background:#173f49;color:#ffe9bb;border-color:#72827a}
+button.on,button.go,nav button:first-child{background:linear-gradient(#f6d79e,#dbac60);color:#162f37;border-color:#b98c48}
+button.go{font-size:15px;flex:1}
+button:disabled{opacity:.48;cursor:default}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,26vw,435px);min-height:calc(100dvh - 87px)}
+article,aside{display:flex;flex-direction:column}
+article{min-width:0;background:radial-gradient(#235765,#103846)}
+section{padding:14px 2.5%;background:#0c303bd9}
+#news{border-top:1px solid #947f5f;justify-content:flex-start;gap:18px}
+#news b{color:#ffe1a5}
+#chart{flex:1;display:grid;align-items:center;overflow:auto}
+svg{width:100%;min-width:710px;display:block}
+svg text{pointer-events:none;fill:#fff3ca;paint-order:stroke;stroke:#163e48;stroke-width:4;stroke-linejoin:round;font:17px Georgia}
+svg .sub{font:12px system-ui;fill:#ffd688}
+svg .ocean{letter-spacing:5px;opacity:.64;font:italic 15px Georgia}
+g[data-a]{cursor:pointer}
+g[data-a]:hover circle{fill:#fff}
+aside,dialog{color:#15343a;background:linear-gradient(110deg,#ffffff22,#c9a65e18),var(--paper)}
+aside{border-left:3px double #b19563}
+#tabs{gap:0;background:#decda5}
+#tabs button{flex:1;border-radius:0;border:0;background:transparent;padding:14px 6px}
+#tabs .on{background:var(--paper);box-shadow:inset 0 3px var(--wine)}
+#desk,#submit{padding:18px 6%}
+#desk{flex:1;overflow:auto;max-height:calc(100dvh - 265px)}
+#submit{border-top:1px solid #bea571;background:#e9d8ae}
+.row{padding:6px 0;border-bottom:1px solid #c4ab784f;font-size:14px}
+.row b{white-space:nowrap}
+h2{font-size:27px}
+h3{font-size:20px;margin:14px 0 5px}
+p{margin:8px 0 14px}
+label{margin:13px 0 4px}
+select,input{width:100%;font-size:14px}
+.order{width:100%;text-align:left;margin:4px 0;font-size:14px}
+.order span{float:right;color:var(--wine)}
+.ink{background:#144451;color:white}
+.pos{color:#177052}.neg{color:#952c1b}
+dialog{width:min(740px,95vw);padding:26px;border:5px double #99794a;box-shadow:0 20px 80px #001c25aa}
+dialog::backdrop{background:#03171d99}
+dialog h2{color:var(--wine);font-size:30px}
+.close{float:right;margin-left:8px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+details{margin:14px 0}summary,a{cursor:pointer;color:#8e4224}
+table{width:100%;font:13px system-ui;border-collapse:collapse;text-align:right}
+td,th{padding:7px 3px;border-bottom:1px solid #cbb589}
+td:first-child,th:first-child{text-align:left}
+#toast:not(:empty){position:fixed;bottom:12px;left:12px;padding:14px;background:#923e27;color:#fff}
+@media(max-width:1050px){header{flex-wrap:wrap}#stats{font-size:16px}nav{gap:4px}nav button{padding:7px}#desk{max-height:none}}
+@media(max-width:800px){main{display:block}header{justify-content:center}#stats{order:3;width:100%}#chart{display:block}svg{min-width:680px}section{padding:8px;flex-wrap:wrap}#desk,#submit{padding:12px 4%}#submit{position:sticky;bottom:0}dialog{padding:14px}.flex{flex-wrap:wrap}table{font-size:11px}#news{font-size:13px}header strong{font-size:19px}header small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.boat{display:none}}

@@ -102,3 +102,57 @@ for(let plan of [[],[[0,1,0],[1,2,0],[4,7,1],[5,6,0],[6,7,0],[4,3,1],[4,2,1]]]){
  assert.equal(c.month,48);assert.equal(worth(c)>worth(c,1),!!plan.length)
 }
 console.log('Railway UI, supply chains, construction, upgrades, bank, win and loss passed')
+
+import * as sea from './empire/model.mjs'
+for(let era of [0,1])for(let policy of [0,1,2])for(let navy of [0,1,2])for(let world of [0,1,2]){
+ let f=sea.seaStart(sea.seaConfig(era,policy,navy,world))
+ while(!sea.seaEnd(f)){
+ let next=sea.seaStep(f,sea.seaBot(f))
+ assert(Number.isFinite(next.cash));f=next
+ }
+ assert.deepEqual(sea.seaReplay(f.c,f.history),f)
+}
+let campaign=sea.seaConfig(),ship={k:'ship',m:4,p:0,n:0},dock={k:'port',p:0},link={k:'rail',p:0,t:0},mill={k:'mill',t:0}
+const lineGame=sea.seaStep(sea.seaStart(campaign),[ship,dock])
+assert.equal(sea.seaStep(lineGame,[link,mill]).exports,3)
+assert.equal(sea.seaStep(lineGame,[mill]).exports,0)
+assert.equal(sea.seaStep(lineGame,[dock,dock]),null)
+let seaId
+async function sail(i,op,data={},status=200){
+ let res=await app.fetch(new Request('https://test/empire/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:seaId,key:keys[i],op,c:campaign,...data})}),{DB})
+ assert.equal(res.status,status);return res.json()
+}
+seaId=(await sail(0,'new')).id
+assert.equal((await sail(1,'info')).era,0)
+await sail(1,'join',{c:sea.seaConfig(1)},400)
+await sail(1,'join',{c:sea.seaConfig(0,0)})
+await sail(2,'join',{},403)
+await sail(0,'turn',{r:0,orders:[dock,dock,dock]},400)
+for(let r=0;r<10;r++){
+ let orders=r===0?[ship,dock]:r===1?[link,mill]:[]
+ await sail(0,'turn',{r,orders})
+ let peer=await sail(1,'get')
+ assert(!peer.keys&&!peer.own&&!peer.pending&&peer.locked[0])
+ await Promise.all([sail(1,'turn',{r,orders}),sail(1,'turn',{r,orders})])
+ assert.equal((await sail(0,'get')).me.r,r+1)
+}
+let pageSea=await(await app.fetch(new Request('https://test/empire'),{DB})).text()
+let nodes={},listeners={},browser={document:{getElementById:i=>nodes[i]??={showModal(){this.open=true},close(){this.open=false}},addEventListener:(k,fn)=>listeners[k]=fn},localStorage:{},history:{replaceState(){}},location:{hash:''},structuredClone,crypto,setInterval(){}}
+vm.createContext(browser)
+const execute=c=>vm.runInContext(c,browser)
+execute(pageSea.split('<script type="module">')[1].split('</script>')[0])
+const clickSea=a=>listeners.click({target:{closest:()=>({dataset:{a}})}})
+await clickSea('solo')
+await clickSea('buy:0')
+await clickSea('buy:2')
+await clickSea('turn')
+assert.equal(execute('state.me.ships.length'),1)
+for(let i=0;i<4;i++)await clickSea('tab:'+i)
+await clickSea('compare')
+assert(nodes.book.innerHTML.includes('Nominal debt'))
+execute('compare(seaConfig(1,2,2))')
+await clickSea('close')
+for(let i=0;i<9;i++)await clickSea('turn')
+assert(execute('ended()'))
+execute('compare()')
+console.log('54 Merchant Lines scenarios, replay, industry, AI, sealed multiplayer and UI passed')

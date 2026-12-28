@@ -1,0 +1,202 @@
+const $=id=>document.getElementById(id),book=$('book'),money=n=>(n<0?'−':'')+'£'+Math.abs(n).toLocaleString('en-GB')+'k',num=n=>Math.round(n).toLocaleString('en-GB')
+const btn=(a,title,cl='',off=false)=>`<button data-a="${a}" class="${cl}" ${off?'disabled':''}>${title}</button>`
+const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`
+const field=(id,label,list,val,off=false)=>`<div><label for="${id}">${label}</label><select id="${id}" ${off?'disabled':''}>${list.map((x,i)=>`<option value="${i}" ${i===val?'selected':''}>${x}</option>`).join('')}</select></div>`
+const delta=n=>`<b class="${n<0?'neg':'pos'}">${money(n)}</b>`
+const save='pax.merchant.1',key=localStorage.seaKey??=crypto.randomUUID()
+let state=JSON.parse(localStorage[save]||'null')||fresh(seaConfig()),orders=[],p=0,m=4,t=0,page=0,join='',busy=false,clock,trial,setupMode=false
+function fresh(c){return {me:seaStart(c),rival:seaStart(seaConfig(c.era,0,0,c.world))}}
+function toast(x){$('toast').textContent=x;clearTimeout(clock);clock=setTimeout(()=>$('toast').textContent='',4200)}
+const ended=()=>seaEnd(state.me)||!!state.rival&&seaEnd(state.rival)
+const xy=([,x,y],home=false)=>home?[570+(x+4)*41,(60-y)*56]:[(x+96)*4,(74-y)*4.65]
+function route(i,port){
+ let start=xy(seaPorts[port]),end=xy(seaMarkets[i]),west=port===1?[[1,51],[-6,49]]:[[-7,port===3?55:52],[-10,50]]
+ const suez=[[-12,40],[-6,36],[8,38],[15,35],[27,33],[32,31],[33,28],[43,12],[52,13]]
+ const paths=[ [[-30,53],[-51,45]], [[-43,30],[-66,21],[-74,19]], [[-19,19],[-19,6],[-6,2]], [[-20,15],[-14,-8],[5,-32]], [...suez], [...suez,[74,4]], [...suez,[78,4],[94,6],[103,1]], [...suez,[78,4],[94,6],[104,1],[110,9]], [...suez,[89,-17],[111,-38],[135,-41],[149,-40]], [...suez,[85,-20],[112,-40],[148,-46]], [...suez,[80,-19]], [...suez,[51,7]] ]
+ return 'M'+[start,...[...west,...paths[i]].map(([x,y])=>xy(['',x,y])),end].join(' L')
+}
+function marker(pos,d,name,sub,id,on,built){
+ let [x,y]=pos,[u,v]=d
+ return `<g data-a="${id}" transform="translate(${x} ${y})"><path d="M0 0L${u} ${v}" stroke="#e9c580"/><circle r="${on?10:6}" fill="${on?'#e47140':built?'#ffd269':'#123744'}" stroke="#ffe0a1" stroke-width="2"/><circle r="17" fill="transparent" opacity="0"/><g transform="translate(${u} ${v})" text-anchor="middle"><rect x="-52" y="-16" width="104" height="33" fill="transparent"/><text>${name}</text><text class="sub" y="15">${sub}</text></g></g>`
+}
+function draw(v){
+ const home=page===1,land=home?britPath:worldPath
+ let chart=`<svg viewBox="0 0 1120 618" aria-label="${home?'British Isles':'Merchant shipping chart'}"><defs><pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M56 0H0V56" fill="none" stroke="#a4d4bc" opacity=".21"/></pattern><linearGradient id="land" x2="0.5" y2="1"><stop stop-color="#ead6a7"/><stop offset="1" stop-color="#bfa879"/></linearGradient></defs><path fill="url(#grid)" d="M0 0H1120V618H0Z"/><path d="${land}" stroke="#8ca998" stroke-width="9" opacity=".38"/><path fill="url(#land)" stroke="#fae9b9" stroke-width="1.5" d="${land}"/><g transform="translate(101 476)" opacity=".78"><circle r="41" fill="none" stroke="#e5c686"/><circle r="35" fill="none" stroke="#e5c686"/>${[0,90,180,270].map(a=>`<g transform="rotate(${a})"><path fill="#ebd6a6" d="M0 -52L9 0H0Z"/><path fill="#9b7841" d="M0 -52L-9 0H0Z"/></g>`).join('')}<text x="-6" y="-59">N</text></g>`
+ if(home){
+ for(let l of v.rail)chart+=`<path d="M${xy(seaPorts[l.p],true)}L${xy(seaTowns[l.t],true)}" stroke="#5c3025" stroke-width="5"/><path d="M${xy(seaPorts[l.p],true)}L${xy(seaTowns[l.t],true)}" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/>`
+ seaPorts.forEach((a,i)=>chart+=marker(xy(a,true),[[-140,-12],[121,42],[-131,30],[-99,-39]][i],a[0],v.ports[i]?'Docks '+v.ports[i]:'Build port','p:'+i,p===i,v.ports[i]))
+ seaTowns.forEach((a,i)=>chart+=marker(xy(a,true),[[155,-28],[169,-7],[118,-93],[-9,93]][i],a[0],a[3],'t:'+i,t===i,v.mills.includes(i)))
+ }else{
+ chart+='<text class="ocean" x="122" y="186">NORTH ATLANTIC</text><text class="ocean" x="588" y="454">INDIAN OCEAN</text>'
+ seaMarkets.forEach((a,i)=>chart+=`<path d="${route(i,p)}" stroke="#e3dfb9" opacity=".32" fill="none" stroke-dasharray="4 6"/>`)
+ chart+=`<path d="${route(m,p)}" stroke="#ffd063" stroke-width="3" fill="none" stroke-dasharray="7 5"/>`
+ v.ships.forEach((a,i)=>{let d=route(a.m,a.p)
+ chart+=`<path d="${d}" fill="none" stroke="#fb9464" stroke-width="2.5"/><g class="boat"><path d="M-14 0H14L8 6H-9Z" fill="#142331" stroke="#fff4cd"/><path d="M-8 -1V-5H6V-1M-4 -5V-10H0V-5" fill="#ffe7ba"/><animateMotion path="${d}" dur="${15+seaMarkets[a.m][4]}s" begin="-${(i*5+6)%17}s" repeatCount="indefinite"/></g>`})
+ seaMarkets.forEach((a,i)=>chart+=marker(xy(a),a[6],a[0],a[3],'m:'+i,m===i,v.ships.some(s=>s.m===i)))
+ chart+=marker(xy(seaPorts[p]),[-62,-36],seaPorts[p][0],'Home docks','tab:1',false,true)
+ }
+ $('chart').innerHTML=chart+'</svg>'
+}
+function title(o){
+ const {k,n,p,m,t}=o
+ return ({ship:(n?'Liner':'Tramp')+' · '+seaMarkets[m]?.[0],move:'Move ship '+(n+1),rail:'Rail to '+seaTowns[t]?.[0],port:seaPorts[p]?.[0]+' docks',mill:seaTowns[t]?.[3],bank:'Draw £100k',repay:'Repay £100k'})[k]
+}
+let choicesList=[]
+function order(v,o,label=title(o)){
+ let price=seaPrice(v,o)
+ if(price===null)return ''
+ let after=seaPlan(v,[o]),id=choicesList.push(o)-1
+ return btn('buy:'+id,`<span>${money(Math.abs(price))}</span>${label}${after?'<br><small>Profit change '+delta(seaCargo(after).net-seaCargo(v).net)+'</small>':''}`,'order',!after||orders.length>=2||!!state.own)
+}
+const ports=v=>field('port','Home port',seaPorts.map(([name],i)=>name+(v.ports[i]?' · '+(v.ports[i]*3+1)+' slots':' · unbuilt')),p)
+const market=()=>field('market','Overseas trade',seaMarkets.map(a=>a[0]+' · '+a[3]),m)
+function render(){
+ const {me:s,rival:b,id,own}=state,h=seaHistory[s.c.era],over=ended(),v=over?s:seaPlan(s,orders),f=over?null:seaCargo(v),ev=seaEvents[s.r],last=s.ledger.at(-1)
+ choicesList=[]
+ $('stats').innerHTML=[['Accounts',over?h.year+s.r/2:(s.r%2?'H2 ':'H1 ')+(h.year+Math.floor(s.r/2))],['Cash',money(v.cash)],['Forecast',f?money(f.net):'Closed'],['Your worth',money(seaValue(v))],[id?'Friend':'Cunard AI',b?money(seaValue(b)):'Waiting']].map(([k,x])=>`<div><small>${k}</small>${x}</div>`).join('')
+ $('bar').innerHTML=`<div><small>${page===1?'Great Britain · Inland trade':'Imperial trade · Shipping lanes'}</small>${seaPolicies[s.c.policy]} · ${seaCapital[s.c.navy]}</div><div>${btn('tab:0','Sea routes',page!==1?'on':'')} ${btn('tab:1','Britain',page===1?'on':'')}</div>`
+ draw(v)
+ $('news').innerHTML=`<div><small>${over?'Final accounts':'Market news · '+(s.r+1)+' of '+h.rounds}</small><b>${over?result():ev[0]}</b></div><div>${over?'Open Britain vs history to replay your decisions.':ev[1]}${last?'<br>Last profit '+money(last.net)+' · '+last.missed+' unused slots':''}</div>${id?btn('copy','Invite link'):btn('host','Play a friend')}`
+ $('tabs').innerHTML=['Shipping','Industry','Fleet','Bank'].map((x,i)=>btn('tab:'+i,x,i===page?'on':'')).join('')
+ let a=seaMarkets[m],town=seaTowns[t]
+ let html=''
+ if(over)html='<h2>'+result()+'</h2>'+row('Your company',money(seaValue(s)))+row('Rival',money(seaValue(b)))+row('Food delivered',num(s.food))+row('Processed exports',num(s.exports))+btn('compare','Compare with history','go')
+ else if(page===0)html=`<h2>Open a shipping line</h2>${market()}${ports(v)}${row('Free dock slots',f.berths[p])}${row(a[3]+' · base rate',money(a[5])+' / load')}${v.ports[p]?order(v,{k:'ship',m,p,n:0},'Tramp · 3 loads')+order(v,{k:'ship',m,p,n:1},'Cargo liner · 5 loads'):order(v,{k:'port',p})}${v.ports[p]?order(v,{k:'port',p},'Expand docks'):''}<p>Choose a port on the chart. Each ship sails every half year. Six loads available per overseas market.</p>${v.ships.length?btn('tab:2','Reassign a ship') :''}`
+ else if(page===1)html=`<h2>Ports &amp; factories</h2>${ports(v)}${order(v,{k:'port',p},v.ports[p]?'Add 3 slots':'Build 4 slots')||'Docks complete'}${field('town','Factory town',seaTowns.map(z=>z[0]+' · '+z[3]),t)}<p>Bring ${town[4].toLowerCase()} from ${seaMarkets.find(z=>z[3]===town[4])[0]} to ${seaPorts[p][0]}. A rail link and factory process up to four loads each turn at £16k extra per load before disruption.</p>${order(v,{k:'rail',p,t})||(v.ports[p]?'Rail connected':'Build docks first')}${order(v,{k:'mill',t})||'<p>Factory built</p>'}`
+ else if(page===2)html=`<h2>Fleet register</h2>${market()}${ports(v)}<p>Choose a new route above. Each transfer costs £9k.</p>`+v.ships.map((a,n)=>`<h3>${n+1}. ${seaMarkets[a.m][0]} to ${seaPorts[a.p][0]}</h3>${row(f.detail[n].units+' of '+(a.n?5:3)+' slots used',delta(f.detail[n].net))}${order(v,{k:'move',m,p,n},'Transfer here')}`).join('')+(!v.ships.length?'Buy a ship under Shipping.':'')
+ else html='<h2>Balance sheet</h2>'+row('Debt · '+f.terms.finance+'% per turn',money(v.loan))+row('Fleet & works at 70%',money(Math.floor(v.cost*.7)))+row('Overheads incl. interest',money(f.overhead))+row('Net forecast',delta(f.net))+order(v,{k:'bank'})+order(v,{k:'repay'})+'<h3>Rival holdings</h3>'+(b?row('Ships / factories / rail',[b.ships.length,b.mills.length,b.rail.length].join(' / '))+seaPolicies[b.c.policy]:'Awaiting friend')
+ $('desk').innerHTML=html
+ $('submit').innerHTML=over?btn('new','New campaign','go'):`<small>${orders.length}/2 · ${orders.map(title).join(' · ')||'Select up to two orders'}</small><div class="flex">${btn('undo','Undo','',!orders.length||!!own)}${btn('turn',!b?'Invite friend':own?'Waiting for friend':id?'Seal orders':'Sail · 6 months','go',!!own)}</div>${f.missed?'<b class="neg">'+f.missed+' empty slots. Check docks and markets.</b>':''}`
+}
+function result(){
+ const {me:a,rival:b}=state
+ if((a.cash<0)!==(b.cash<0))return a.cash<0?'Insolvent · defeat':'Rival insolvent · victory'
+ return seaValue(a)>seaValue(b)?'Victory by '+money(seaValue(a)-seaValue(b)):seaValue(a)===seaValue(b)?'Draw':'Defeat by '+money(seaValue(b)-seaValue(a))
+}
+function modal(body){
+ book.innerHTML=btn('close','Close','close')+body
+ if(!book.open)book.showModal()
+}
+function guide(){
+ modal(`<h2>The shipowner’s brief</h2><p>Finish with a higher company value than your rival. Cash plus 70% of construction and ship costs, less loans. Negative cash after settlement ends the match.</p><h3>Try the Lancashire trade</h3><p>Buy a tramp for Bombay and expand Liverpool. Sail. Next turn, open Britain, connect Liverpool to Manchester and build the cotton mill. Watch your forecast. Is more cotton worth a second ship?</p><p>Each half year you may place two orders or sail with fewer. Docks serve ships in purchase order. Extra ships still cost money even if their holds are empty. In Fleet you can move a ship to another line. Bank shows your rival’s assets.</p><h3>Two Britains</h3><p>Both companies face the same sequence of fictional markets in separate versions of Britain. The computer follows continental policy. Friends choose their own, then submit simultaneously. Send the invitation privately. Rooms expire after seven inactive days. Keep your link and use the same browser to return.</p><p>Use Britain vs history to test policy against exactly the same completed orders. Changing an assumption there leaves the live game alone.</p><a href="https://www.naturalearthdata.com/about/terms-of-use/">Map by Natural Earth</a> · Simplified routes, modern coastlines. <a href="/rail">Railway Age</a> · <a href="/">August Cabinet</a>`)
+}
+function inputs(c,compare=false){
+ const spin=(id,label,max,disabled=false)=>`<div><label for="${id}">${label}</label><input type="number" min="0" max="${max}" id="${id}" value="${c[id]}" ${disabled?'disabled':''}></div>`
+ const effect=seaTerms(c,0).freight-100-[0,9,17][c.policy]
+ return `<div class="cols">${compare?'':field('era','Campaign',['August 1914 to 1919','September 1939 to 1946'],c.era,!!join)}${field('world','European outcome',seaWorld,c.world,!compare&&!!join)}${field('policy','British commitment',seaPolicies,c.policy)}${field('navy','Pre-war naval investment',seaCapital,c.navy)}</div>
+ <p>${['Britain sends an expeditionary force.','Britain enters the war but keeps its army home.','Britain stays out of the war.'][c.policy]} ${c.navy?'Reallocation costs £4k per turn. Assumed freight effect '+(effect>0?'+':'')+effect+' points.':'No additional naval charge.'}</p>
+ <details ${compare?'open':''}><summary>Change the model assumptions</summary><div class="cols">${spin('penalty','Access loss after year one (%)',80,!c.policy||!!join&&!compare)}${spin('loss','Military deaths (% of record)',150,!c.policy)}${spin('burden','Debt increase (% of record)',150,!c.policy)}${compare&&c.navy?'<div><label for="effect">Naval freight effect (±25)</label><input type="number" min="-25" max="25" id="effect" value="'+effect+'"></div>':''}</div></details>`
+}
+function setup(c=seaConfig(),host=false){
+ trial=c;setupMode=host
+ modal(`<small>Pax Britannica · Merchant Lines</small><h2>${join?'Join a friend':host?'Challenge a friend':'Found a shipping company'}</h2><p>Start with £340k and a Liverpool berth. Build the more valuable company over ${seaHistory[c.era].rounds} half years. Test the national consequences separately.</p>${inputs(c)}<div class="flex">${join?btn('join','Join match','go'):btn('solo','Race Cunard AI',host?'':'go')+btn('create','Create friend room',host?'go':'ink')}</div><p>Each era starts independently. Alternative outcomes are editable hypotheses. A new solo game replaces your previous solo save.</p>${localStorage[save]&&!join?btn('resume','Resume solo'):''}`)
+}
+function compare(c={...state.me.c}){
+ trial=c
+ const s=state.me,h=seaHistory[c.era],base=seaReplay(seaConfig(c.era,0,0,c.world),s.history),alt=seaReplay(c,s.history)
+ const line=(label,fmt)=>`<tr><td>${label}</td>${[base,s,alt].map(v=>'<td>'+fmt(v)+'</td>').join('')}</tr>`
+ const gap=v=>Math.max(0,-v.cash,...v.ledger.map(l=>l.gap))
+ let ceiling=-1
+ if(c.policy&&s.r>2)for(let x=0;x<=80;x++){
+ let v=seaReplay({...c,penalty:x},s.history)
+ if(!gap(v)&&seaValue(v)>=seaValue(base))ceiling=x
+ }
+ modal(`<h2>Britain, ${h.year} to ${h.end}</h2><p>The same ${s.r} settled turns under three policies. The historical column uses recorded national totals and a simulated company. National totals cover the entire period.</p>
+ <table><tr><th>Company · turn ${s.r}</th><th>Historical</th><th>Playing</th><th>Trial</th></tr>
+ ${line('Business value',v=>money(seaValue(v)))}${line('Peak funding gap',v=>money(gap(v)))}${line('Food loads',v=>v.food.toFixed(1))}${line('Processed exports',v=>v.exports.toFixed(1))}
+ <tr><th>National · ${h.end}</th><th colspan="3">Record and assumed outcomes</th></tr>${line(c.era?'Forces killed in combat':'Forces deaths',v=>num(seaNational(v.c).deaths))}${line('Nominal debt',v=>'£'+num(seaNational(v.c).debt)+'m')}${line('Late market access',v=>seaTerms(v.c,3).access+'%')}</table>
+ <p>${s.r?'Trial difference in company value '+delta(seaValue(alt)-seaValue(base))+'.':'Sail to see how your business fares.'} ${c.policy&&s.r>2?(ceiling<0?'Even full access cannot match the baseline without extra credit.':'Your trial matches or beats the baseline without extra credit up to '+ceiling+'% lost access.') :''} ${gap(base)||gap(alt)?'A funding gap means these orders needed emergency credit. Replay charges 8% on negative balances per turn.':''}</p>
+ <h3>Try another policy</h3>${inputs(c,true)}
+ <details><summary>What drives the results?</summary><p>Continental policy fixes national totals at the historical record. Other totals simply multiply recorded deaths and the debt rise by your chosen percentages. These inputs do not predict lives saved. Company profits do not determine national wealth, social stability or political influence.</p>
+ <p>Channel defence adds 9 points to freight income and neutrality adds 17, assuming more commercial capacity. Both risk lost market access after year one and an extra 0, 2 or 6 percentage points on loans. The three European outcomes are stress tests, not forecasts. Lost access cuts receipts and delivered volumes. Running costs remain. Public charges are £14k times the debt rise fraction, rounded, plus naval reallocation.</p>
+ <p>Naval aviation and battleship priorities are alternative allocations of a fixed pre-war budget. Illustrative freight adjustments are −6 and +4 points in 1914, +6 and −5 in 1939. Change them above to test the opposite case. Neither changes national losses automatically. The two wars are independent scenarios.</p></details>
+ <details><summary>Historical record &amp; sources</summary><p><a href="https://www.parliament.uk/business/publications/research/olympic-britain/crime-and-defence/the-fallen/">UK Parliament, The Fallen</a> uses different military definitions across wars. Around ${num(h.civil)} civilian deaths are excluded here, along with losses abroad outside the British series.</p><p><a href="https://escoe-website.s3.amazonaws.com/wp-content/uploads/2018/10/13143850/ONS-History-of-debt-measures.pdf#page=2">ONS, History of debt measures</a>. National debt rose from £${num(h.opening)}m to £${num(h.debt)}m in current money. Debt is not the total cost of war.</p><p><a href="https://escoe-website.s3.amazonaws.com/wp-content/uploads/2018/10/19184612/Fighting-with-Figures.pdf#page=83">Fighting with Figures</a> covers wartime imports. <a href="https://api.parliament.uk/historic-hansard/written-answers/1949/apr/14/foreign-investments-realisation">Hansard</a> records overseas asset sales. Our freight rates, cargo units, company accounts and market events are invented.</p></details>`)
+}
+let compareMode=false
+document.addEventListener('change',e=>{
+ const id=e.target.id,x=Number(e.target.value)
+ if(book.open){
+ let c={...trial,[id]:x}
+ if(!Number.isInteger(x)||x<Number(e.target.min||0)||e.target.max&&x>Number(e.target.max)){e.target.value=trial[id]??0;return}
+ if(['policy','era'].includes(id))c={...seaConfig(c.era,c.policy,c.navy,c.world),penalty:c.penalty}
+ if(id==='world')c.penalty=[0,12,35][x]
+ if(id==='navy')delete c.effect
+ let open=book.querySelector('details')?.open
+ if(compareMode)compare(c);else setup(c,setupMode)
+ if(open)book.querySelector('details').open=true
+ return
+ }
+ if(id==='market')m=x
+ if(id==='port')p=x
+ if(id==='town')t=x
+ render()
+})
+function reset(s){
+ state=s;orders=s.own||[];p=0;m=4;t=page=0;join=''
+ history.replaceState(null,'',location.pathname+(s.id?'#join='+s.id:''))
+ book.close();render()
+}
+async function api(op,id=state.id){
+ let res=await fetch('/empire/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,key,op,c:trial,r:state.me.r,orders})})
+ let data=await res.json()
+ if(!res.ok)throw Error(data)
+ return data
+}
+function invite(){
+ const url=location.origin+location.pathname+'#join='+state.id
+ modal('<h2>Invite a shipowner</h2><p>Share this link privately. The first guest takes the second seat. Bookmark it to resume in this browser.</p><input id="url" readonly value="'+url+'">'+btn('clipboard','Copy invitation','go'))
+}
+async function sync(op){
+ if(busy)return
+ busy=true
+ try{
+ const next=await api(op)
+ if(next.me.r!==state.me.r||next.own)orders=next.own||[]
+ if(JSON.stringify(next)!==JSON.stringify(state)){state=next;render()}
+ }catch(e){toast(e.message)}finally{busy=false}
+}
+document.addEventListener('click',async e=>{
+ let a=e.target.closest('[data-a]')?.dataset.a
+ if(!a||busy&& !['close','guide','compare'].includes(a))return
+ const [k,z]=a.split(':'),x=Number(z)
+ try{
+ if(k==='close'){if(join)join='';return book.close()}
+ if(k==='guide')return guide()
+ if(k==='compare'){compareMode=true;return compare()}
+ if(k==='new'||k==='host'){compareMode=false;join='';return setup(seaConfig(),k==='host')}
+ if(k==='resume')return reset(JSON.parse(localStorage[save]))
+ if(k==='solo'){let s=fresh(trial);localStorage[save]=JSON.stringify(s);return reset(s)}
+ if(k==='create'||k==='join'){
+ busy=true
+ try{reset(await api(k==='create'?'new':'join',join));if(k==='create')invite()}finally{busy=false}
+ return
+ }
+ if(k==='copy')return invite()
+ if(k==='clipboard'){ $('url').select();await navigator.clipboard.writeText($('url').value);e.target.textContent='Copied';return }
+ if(k==='tab')page=x
+ if(k==='m'){m=x;page=0}
+ if(k==='p'){p=x;page=1}
+ if(k==='t'){t=x;page=1}
+ if(k==='buy')orders.push(choicesList[x])
+ if(k==='undo')orders.pop()
+ if(k==='turn'){
+ if(!state.rival)return invite()
+ if(state.id)return sync('turn')
+ state.me=seaStep(state.me,orders);state.rival=seaStep(state.rival,seaBot(state.rival));orders=[]
+ localStorage[save]=JSON.stringify(state)
+ }
+ render()
+ }catch(e){if(book.open){let err=document.createElement('p');err.textContent=e.message;book.append(err)}else toast(e.message)}
+})
+setInterval(()=>{if(state.id&&!document.hidden&&!ended()&&!book.open)sync('get')},3500)
+async function boot(){
+ render()
+ if(location.hash.startsWith('#join=')){
+ join=location.hash.slice(6)
+ try{let data=await api('info',join)
+ if(data.me)reset(data)
+ else setup({...seaConfig(data.era,1,0,data.world),penalty:data.penalty})
+ }catch(e){toast(e.message)}
+ }else if(!localStorage[save])setup()
+}
+boot()
