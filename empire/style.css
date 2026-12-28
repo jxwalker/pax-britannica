@@ -80,3 +80,12 @@ td:first-child,th:first-child{text-align:left}
 .trend span{flex:1;background:#30746f}
 .trend .phase1,.trend .phase2{background:#a94e32}
 .trend+.flex{margin:4px 0 12px}
+.wire{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;color:#f4d8a3;font-size:14px}
+.wire span{flex:1;min-width:155px}
+.wire button{padding:6px 9px}
+.gauge{height:10px;background:linear-gradient(to right,#dbcba4 49.7%,#132f38 49.7% 50.3%,#dbcba4 50.3%);margin:10px 0}
+.gauge i{display:block;background:#933f2a;height:100%;opacity:.86}
+.diplomats td,.diplomats th{text-align:left;padding:7px 5px}
+.diplomats td:nth-child(2){font-weight:600;color:#853820}
+dialog{max-height:94dvh}
+@media(max-width:600px){.wire{font-size:12px}.wire button{font-size:11px;padding:5px}dialog select{font-size:12px;padding:8px}}

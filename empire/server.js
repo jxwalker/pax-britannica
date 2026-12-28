@@ -23,14 +23,14 @@ async function seaRoom(req,db){
  if(!row)return reply('Invitation expired or missing',404)
  let s=JSON.parse(row.data),i=s.keys.indexOf(key)
  if(i<0){
- const {era,world,penalty,seed}=s.firms[0].c
+ const {era,world,penalty,seed,opening,theory}=s.firms[0].c
  if(s.keys[1])return reply('Both seats taken. Resume in your original browser.',403)
- if(op==='info')return reply({era,world,penalty,seed})
- if(op!=='join'||c.era!==era||c.seed!==seed||c.world!==world||c.penalty!==penalty)return reply('Use the same market conditions as the host',400)
+ if(op==='info')return reply({era,world,penalty,seed,opening,theory})
+ if(op!=='join'||c.era!==era||c.seed!==seed||c.opening!==opening||c.theory!==theory||c.world!==world||c.penalty!==penalty)return reply('Use the same market conditions as the host',400)
  i=1;s.keys[i]=key;s.firms[i]=seaStart(c)
  }else if(op==='turn'&&s.firms[1]&&!s.firms.some(seaEnd)&&s.firms[i].r===r&&!s.pending[i]){
  if(s.firms[i].w){
- if(!longValid(c)||c.seed!==s.firms[i].c.seed)return reply('Invalid cabinet',400)
+ if(!longValid(c)||['seed','opening','theory'].some(k=>c[k]!==s.firms[i].c[k]))return reply('Invalid cabinet',400)
  s.cabinets??=[null,null];s.cabinets[i]=longClean(c)
  }
  if(!seaPlan(s.firms[i],orders))return reply('Check your orders',400)

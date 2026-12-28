@@ -159,11 +159,95 @@ export function seaBot(s){
 // Annual counterfactual. Stocks in £m current money, output index in 1914 money.
 // No recorded end totals enter the update. One draw per year and process,
 // independent of player order, so branches can be compared on identical shocks.
-export const longConfig=(seed=46,policy=0,navy=0)=>({era:2,seed,policy,navy,treaty:0,budget:0,diplomacy:0})
-export const longValid=c=>c?.era===2&&Number.isInteger(c.seed)&&c.seed>0&&c.seed<=999999&&['policy','navy','treaty','budget','diplomacy'].every(k=>[0,1,2].includes(c[k]))
+// A policy is a choice, not an outcome. Foreign decisions are simultaneous:
+// read last year's standings, then update the shared settlement and rivalries.
+export const openings=['Let the powers decide','France defeated · German bloc in 1914','France holds in 1914']
+export const hypotheses=['Contested influence','Weak BEF effect · open markets','Strong BEF effect · closed markets']
+export const capitals=['Germany','France','Russia','United States','Italy','Japan','Austria-Hungary','Ottoman Empire']
+export function foreignStart(){
+ return {fall:0,bloc:0,peak:0,barriers:0,pacific:0,credit:0,exhaustion:0,russiaOut:0,
+ union:true,ottoman:true,cooperation:0,challenge:0,burden:0,unrest:0,yearsDominant:0}
+}
+export function foreignYear(w,c,y,rnd){
+ const f=w.foreign,first=w.war===1,peace=!w.war,uk=c.policy,allies=c.diplomacy===1,remote=c.diplomacy===2
+ const hypothesis=c.theory??0,old=f.bloc,dominant=old>=50,defeated=!!f.fall
+ const order=!!w.armistice,stress=w.stress/100
+ const actions=[]
+ const decide=(yes,a,b)=>{actions.push(yes?a:b);return yes}
+ // Germany can prefer commercial access to exclusion. A French government
+ // facing isolation can seek terms even with Britain in the war.
+ const german=decide(rnd(7)+old/270+w.radical/220+f.challenge/550> .65+(f.credit>50?.13:0),
+  first?'Demand primacy':dominant?'Tighten customs bloc':'Challenge settlement',
+  first?'Offer limited terms':'Offer trade accord')
+ const resistance=decide(rnd(8)+(allies?.12:0)+f.credit/300+(defeated?f.unrest/200:0)>.34+old/300,
+  defeated?'Seek outside guarantees':first?'Continue war':'Organise coalition',
+  defeated?'Accept economic terms':first?'Explore an armistice':'Seek accommodation')
+ const east=decide(first?!f.russiaOut&&rnd(9)+.56>f.exhaustion/90:
+  rnd(9)+old/230+(allies?.14:0)>.61+stress*.2,
+  first?'Sustain coalition':'Counter German influence',first?'Seek separate peace':'Seek bilateral accord')
+ const usa=decide(rnd(10)+old/280+f.pacific/350+(allies?.10:0)>.63+stress*.28,
+  first?'Extend credit':'Back open markets','Restrict foreign commitments')
+ const italy=decide(rnd(11)+old/350+(allies?.08:0)>.69+stress*.18,
+  first?'Support Entente':'Join counterweight',dominant?'Join customs bloc':'Stay uncommitted')
+ const japan=decide(rnd(12)+stress*.28+f.pacific/290>.77+f.credit/350,
+  'Claim regional preferences','Accept commercial parity')
+ const vienna=f.union&&decide(rnd(13)+old/240>.37+stress*.36,
+  'Back Berlin','Seek autonomy')
+ if(!f.union)actions.push('Dissolved')
+ const porte=f.ottoman&&decide(rnd(14)+old/300>.58+stress*.2,
+  'Align with Berlin','Keep markets open')
+ if(!f.ottoman)actions.push('Dissolved')
+ let headline=''
+ if(first){
+ f.exhaustion+=16+9*rnd(15)+(defeated?13:0)-(usa?3:0)
+ if(!east&&!f.russiaOut)f.russiaOut=y
+ if(f.russiaOut&&y>f.russiaOut)actions[2]='Remain outside war'
+ if(y===1914){
+ // Shared shock, alternative assumptions about the marginal British contribution.
+ const margin=rnd(16)+.12*german+.09*vienna-.11*east-.14*resistance-.06*usa
+ const support=[.19,.035,.34,0][c.bef??hypothesis]*[1,.28,0][uk]
+ if(c.opening===1||(c.opening!==2&&margin>.68+support)){
+ actions[1]='Accept defeat';if(c.opening===1)actions[0]='Impose customs union'
+ f.fall=y;f.bloc=c.opening===1?88:german?73:45
+ headline='France accepts German terms in 1914. '+(f.bloc>=50?'Berlin leads a customs bloc.':'Berlin offers a commercial settlement.')
+ }
+ }
+ }
+ if(order&&w.armistice===y-1){
+ if(w.balance< -1.25||defeated)f.bloc=Math.max(old,german?70:48)
+ if(!defeated&&w.balance>=1.25){f.union=false;f.ottoman=false}
+ }
+ const coalition=Number(resistance)+Number(east)+Number(usa)+Number(italy)+Number(allies)-Number(remote)
+ if(y>1914&&(f.fall||old>0||f.bloc>0)){
+ const delta=3*german+2*vienna+porte+1.5*(!italy)-1.65*coalition-f.unrest*.033+(rnd(17)-.5)*6
+ f.bloc=bound(f.bloc+delta)
+ if(old>=50&&f.bloc<50)headline='The German bloc loses its majority influence.'
+ if(old<50&&f.bloc>=50)headline='Berlin consolidates a continental bloc.'
+ }
+ f.unrest=bound(.89*f.unrest+old*.055+stress*5+(resistance?2:0))
+ f.peak=Math.max(f.peak,f.bloc)
+ if(f.bloc>=50)f.yearsDominant++
+ f.credit=bound(.75*f.credit+(usa?18:0))
+ f.pacific=bound(.79*f.pacific+(japan?16:0)-(usa?3:0))
+ const closure=[.32,.07,.56][c.market??hypothesis]
+ f.barriers=bound(.66*f.barriers+.34*f.bloc*closure*(german?1.22:.68),0,60)
+ f.cooperation=coalition
+ f.challenge=bound(.72*f.challenge+(german?9:0)+(resistance&&dominant?8:0)+(japan?3:0))
+ // Budgetary exposure is continuous even if Britain remains neutral.
+ f.burden=bound(f.bloc*.40+f.barriers*.58+f.pacific*.15-f.credit*.16,0,100)
+ const align=.19*east+.12*resistance+.09*italy+.07*usa-.16*german-.12*vienna-.08*porte
+ // In the second conflict use deviations from the midpoint of available
+ // coalition choices. No automatic bonus for states that no longer exist.
+ const tilt=align-(.19+.12+.09+.07-.16-.12*f.union-.08*f.ottoman)/2
+ const crisis=order&&peace?(f.challenge-20)*.0014+(f.bloc/100)*(resistance||east?.067:-.04)-(usa&&east?.013:0):0
+ return {actions,align,tilt,crisis,headline,bloc:Math.round(f.bloc),barriers:Math.round(f.barriers),pacific:Math.round(f.pacific),credit:Math.round(f.credit)}
+}
+
+export const longConfig=(seed=46,policy=0,navy=0)=>({era:2,seed,policy,navy,opening:0,theory:0,treaty:0,budget:0,diplomacy:0})
+export const longValid=c=>c?.era===2&&Number.isInteger(c.seed)&&c.seed>0&&c.seed<=999999&&['policy','navy','treaty','budget','diplomacy','opening','theory'].every(k=>[0,1,2].includes(c[k]))
 export const longClean=c=>Object.fromEntries(Object.keys(longConfig()).map(k=>[k,c[k]]))
 export function longStart(){
- return {war:1,years:0,pressure:0,balance:0,armistice:0,treaty:'',second:0,end:0,
+ return {foreign:foreignStart(),civilOutput:0,security:0,war:1,years:0,pressure:0,balance:0,armistice:0,treaty:'',second:0,end:0,
  resentment:0,stress:0,trust:50,radical:0,cohesion:75,influence:75,trade:100,
  debt:650,output:2450,prices:1,forces:350000,military:0,civilian:0,spent:0,aviation:0,ships:0}
 }
@@ -183,10 +267,10 @@ export function longEvent(r){
 export function longTerms(c,w,r){
  const y=1914+r,active=w.war>0,share=bound((y-1914)/24,0,1)
  const service=(w.aviation*share+w.ships*(1-share))*.10
- const access=bound(100-w.stress*.16-(active?[9,6,4][c.policy]:0)-(w.treaty==='Continental bloc'?8:0)+service,55,100)
+ const access=bound(100-w.stress*.16-(active?[9,6,4][c.policy]:0)-(w.foreign?.barriers??0)-(w.foreign?.pacific??0)*.10+service,25,100)
  return {access:Math.round(access),freight:active?[109,112,106][c.policy]:108,
  publicCost:Math.round(5+w.debt/(w.output*w.prices)*3+(active?[8,5,1][c.policy]:0)),
- finance:4+Math.round(w.stress/20)}
+ finance:4+Math.round(w.stress/20+(w.foreign?.burden??0)/18)}
 }
 export function longYear(w,c,y){
  const rnd=k=>weather(c.seed,y,k),war=w.war,p=c.policy,late=war===2
@@ -195,15 +279,19 @@ export function longYear(w,c,y){
  const shock=Math.round(hit*(.6+rnd(0)*.8))
  const access=longTerms(c,w,y-1914).access
  const note=[]
+ const f=w.foreign??=foreignStart()
+ const powers=foreignYear(w,c,y,rnd)
+ if(powers.headline)note.push(powers.headline)
  if(hit)note.push('World demand shock +'+shock)
  if(w.armistice===y-1){
- const bloc=w.balance< -1.25,draw=w.balance<1.25
- w.treaty=bloc?'Continental bloc':draw?'Compromise peace':['Reparations','Reconstruction pact','British withdrawal'][c.treaty]
- w.resentment=(bloc?48:draw?30:53)+[0,-18,7][c.treaty]+Math.max(0,w.years-5)*3
- w.trust=bound(w.trust+[0,15,-12][c.treaty]-(bloc?12:0))
+ const bloc=!!f.fall||w.balance< -1.25,draw=w.balance<1.25
+ w.treaty=bloc?(f.bloc>=50?'German-led peace':'German commercial accord'):draw?'Compromise peace':['Reparations','Reconstruction pact','British withdrawal'][c.treaty]
+ const leverage=bloc?.25:draw?.65:1
+ w.resentment=(bloc?48:draw?30:53)+leverage*[0,-18,7][c.treaty]+Math.max(0,w.years-5)*3
+ w.trust=bound(w.trust+leverage*[0,15,-12][c.treaty]-(bloc?12:0))
  note.push(w.treaty+' agreed')
  }
- w.stress=bound(w.stress*.8+shock+(war?6:0)+(w.resentment>45?2:0)-(relief?3:0)+(thrift?2:0))
+ w.stress=bound(w.stress*.8+f.barriers*.065+shock+(war?6:0)+(w.resentment>45?2:0)-(relief?3:0)+(thrift?2:0))
  w.trust=bound(w.trust+(aids?2.2:apart?-2.3:0)+(rnd(1)-.5)*7-(w.stress>40?2:0))
  w.aviation=.85*w.aviation+[6,13,2][c.navy]
  w.ships=.85*w.ships+[8,2,13][c.navy]
@@ -212,7 +300,7 @@ export function longYear(w,c,y){
  w.resentment=bound(w.resentment+.09*w.stress-(aids?2.6:apart?0:1.1))
  w.radical=bound(.8*w.radical+.15*w.resentment+.16*w.stress-.08*w.trust+3+7*(rnd(2)-.5))
  const rebuilding=bound((y-w.armistice-6)/10,0,1)
- outbreakRisk=bound((w.radical-40)*.005+(50-w.trust)*.0016,0,.66)*rebuilding
+ outbreakRisk=bound((w.radical-40)*.005+(50-w.trust)*.0016+powers.crisis,0,.66)*rebuilding
  if(y===1946)outbreakRisk=0
  if(rnd(3)<outbreakRisk){
  w.second=y+1;w.war=2;w.pressure=0;w.years=0
@@ -220,7 +308,7 @@ export function longYear(w,c,y){
  }
  }
  const fraction=y===1914?5/12:y===w.second?4/12:1
- const target=war?(late?[5150000,2090000,650000]:[4230000,1150000,410000])[p]:330000
+ const target=war?(late?[5150000,2090000,650000]:[4230000,1150000,410000])[p]:330000+Math.round(11500*f.burden)
  const initial=w.forces
  w.forces=Math.round(w.forces+(target-w.forces)*(war?.63:.65)*fraction)
  const exposure=(initial+w.forces)/2*fraction
@@ -232,23 +320,30 @@ export function longYear(w,c,y){
  w.prices*=war?1+(late?.054:.145)*fraction:1+(w.stress>26?-.021:.009)
  // Gross production includes public wartime output. It is not household welfare.
  const mobilisation=war?[.015,.004,-.003][p]*fraction:0
- w.output*=1+.021+(relief?.005:0)-.00035*w.stress+mobilisation+.0003*(access-94)
+ w.output*=1+.021+(relief?.005:0)-.00035*w.stress+mobilisation+.0003*(access-94)-f.barriers*.00045
  const gdp=w.output*w.prices
- const interest=Math.round(w.debt*(war?.044:.036))
+ const interest=Math.round(w.debt*((war?.044:.036)+f.burden*.00012))
  const cost=war?Math.round((exposure*(late?620:540)/1e6+oldGDP*[.113,.078,.012][p]*fraction)*intensity):0
- const aid=Math.round(gdp*((aids?.009:0)+(relief?.016:0)+(c.navy?.004:0)+(y===w.armistice+1&&c.treaty===1?.055:0)))
- const available=Math.round((war?gdp*([.143,.108,.029][p]*fraction+.042):w.debt*.038+gdp*.013)+gdp*((thrift?.016:0)-w.stress*.0004))
+ // An external insurance programme competes with civilian uses of output.
+ const insurance=Math.round(gdp*f.burden*.00072)
+ w.security=(w.security??0)+insurance/w.prices
+ w.civilOutput=(w.civilOutput??0)+(gdp-cost-insurance)/w.prices
+ const aid=insurance+Math.round(gdp*((aids?.009:0)+(relief?.016:0)+(c.navy?.004:0)+(y===w.armistice+1&&c.treaty===1?.055:0)))
+ // Rising debt service prompts additional taxation, capped at 9% of output.
+ const levy=Math.round(gdp*bound((w.debt/gdp-2.5)*.08,0,.09))
+ const available=levy+Math.round((war?gdp*([.143,.108,.029][p]*fraction+.042):w.debt*.038+Math.min(gdp*.013,w.debt*.025))+gdp*((thrift?.016:0)-w.stress*.0004))
  const opening=w.debt,revenue=Math.min(available,opening+cost+interest+aid)
  w.debt=Math.max(0,opening+cost+interest+aid-revenue)
  w.spent+=cost/w.prices
- w.cohesion=bound(w.cohesion+.055*(80-w.cohesion)-w.stress*.045-(military+civilian)/65000+(relief?1.7:thrift?-1:0))
- w.influence=bound(w.influence+.04*(w.trust-w.influence)+(access-92)*.065+(aids?.85:apart?-.7:0)-(war&&p===2?1:0))
+ w.cohesion=bound(w.cohesion-levy/gdp*55+.055*(80-w.cohesion)-w.stress*.045-(military+civilian)/65000+(relief?1.7:thrift?-1:0))
+ w.influence=bound(w.influence-f.burden*.018+.04*(w.trust-w.influence)+(access-92)*.065+(aids?.85:apart?-.7:0)-(war&&p===2?1:0))
  w.trade=access
  if(war){
  w.years++
- w.pressure+=(.74+rnd(5)*.55+[.09,.01,-.055][p])*fraction
- if(war===1)w.balance+=([.66,0,-.65][p]+(rnd(6)-.5)*1.25)*fraction
- if(w.pressure>=(late?5.65:4.25)){
+ w.pressure+=(.74+rnd(5)*.55+[.09,.01,-.055][p]+(late?(powers.tilt*.35+(f.credit-32)/600):0))*fraction
+ if(war===1)w.balance+=([.49,.11,0][p]+powers.align+(rnd(6)-.5)*1.25)*fraction
+ if(w.pressure>=(late?5.65:4.25)||(war===1&&f.fall&&f.russiaOut)){
+ if(war===1&&f.fall)w.balance=Math.min(-1.26,w.balance)
  if(late)w.end=y
  else w.armistice=y
  w.war=0
@@ -257,14 +352,44 @@ export function longYear(w,c,y){
  }
  if(!note.length&&outbreakRisk>.05)note.push('Crisis averted · '+Math.round(outbreakRisk*100)+'% model risk')
  if(!note.length)note.push(war?'Mobilisation continues':w.second?'Post-war recovery':w.radical>45?'European tensions rising':'Diplomatic talks continue')
- return {y,war,military,civilian,interest,cost,aid,revenue,debt:w.debt,gdp:Math.round(gdp),opening,access,forces:w.forces,
+ return {powers,insurance,levy,y,war,military,civilian,interest,cost,aid,revenue,debt:w.debt,gdp:Math.round(gdp),opening,access,forces:w.forces,
  stress:Math.round(w.stress),trust:Math.round(w.trust),radical:Math.round(w.radical),risk:Math.round(outbreakRisk*100),note:note.join('. '),policy:longClean(c)}
 }
-export function longReplay(history,seed,standard=false){
+export function longReplay(history,seed,standard=false,override={}){
  const w=longStart(),rows=[]
  for(let i=0;i<history.length;i++){
- const c=standard?longConfig(seed):{...history[i].policy,seed}
+ const {opening=0,theory=0}=history[i].policy||{}
+ const c={...(standard?{...longConfig(seed),opening,theory}:{...history[i].policy,seed}),...override}
  rows.push(longYear(w,c,1914+i))
  }
  return {w,rows}
+}
+
+// Vary only ONE mechanism at a time, with paired annual shocks across strategies.
+// No ordering of British strategies is assumed in the aggregation.
+export function powerTrial(history,override={},count=100){
+ const tally={fall:0,bloc:0,war:0,less:0,debt:0,lives:0,both:0,score:0}
+ for(let seed=1;seed<=count;seed++){
+ const x=longReplay(history,seed,false,override).w
+ const b=longReplay(history,seed,true,override).w
+ tally.fall+=Number(!!x.foreign.fall)
+ tally.bloc+=Number(x.foreign.bloc>=50)
+ tally.war+=Number(!!x.second)
+ tally.less+=Number(x.civilOutput<b.civilOutput)
+ tally.debt+=Number(x.debt>b.debt)
+ const saved=x.military+x.civilian<b.military+b.civilian
+ tally.lives+=Number(saved)
+ tally.both+=Number(saved&&x.civilOutput<b.civilOutput)
+ tally.score+=(x.civilOutput-b.civilOutput)/count
+ }
+ return tally
+}
+
+// Keep the pre-expansion calibration tolerances separate from regression tests.
+export function referenceAudit(){
+ const {rows,w}=longReplay(Array(33).fill({}),46,true)
+ return [['First armistice',w.armistice,1918,0],['Second war starts',w.second,1939,0],
+ ['Second war ends',w.end,1945,0],['1919 debt (£m)',rows[5].debt,7400,370],
+ ['Opening 1939 debt (£m)',rows[24].debt,7100,355],['1946 debt (£m)',w.debt,24700,1235],
+ ['1946 debt / output (%)',w.debt*100/w.output/w.prices,252,10]].map(([name,model,record,tolerance])=>({name,model,record,tolerance,pass:Math.abs(model-record)<=tolerance}))
 }

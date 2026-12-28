@@ -10,8 +10,9 @@ function longSetup(c=longConfig()){
  modal(`<small>Merchant Lines · The long campaign</small><h2>${join?'Join a friend':'Britain, 1914–1946'}</h2>
  <p>War has begun in Europe. You have £340k, a berth at Liverpool and 33 annual decisions. Can you build a trading empire and keep Britain prosperous through the peace?</p>
  ${cabinetFields(c,false)}
- ${field('scenario','World events',['Reference sequence','New sequence'],Number(c.seed!==46),!!join)}
- <p>Reference events reproduce the two war dates under the standard policy. You can change history. A fresh sequence changes economic shocks and political crises for both players.</p>
+ ${field('opening','France in 1914',openings,c.opening,!!join)}
+ <div class="cols">${field('theory','Modelling assumptions',hypotheses,c.theory,!!join)}${field('scenario','World events',['Reference sequence','New sequence'],Number(c.seed!==46),!!join)}</div>
+ <p>${c.opening===1?'France accepts German terms in 1914. Berlin starts with 88 out of 100 influence. Russia can continue the war and the bloc can fracture.':c.opening===2?'France remains in the war through 1914, regardless of Britain’s decision.':'Eight governments respond each year. France may fall even if Britain sends the BEF.'} Reference sequence 46 repeats the same shocks. Friends share the opening and assumptions.</p>
  <div class="flex">${join?btn('join','Join match','go'):btn('solo','Begin in August 1914','go')+btn('create','Play a friend','ink')}</div>
  <p>Cabinet decisions carry forward until you change them. Solo progress saves annually. Starting again replaces the long campaign save.</p>${!join&&localStorage[save]?btn('resume','Resume campaign'):''} <a href="/empire">Short games</a>`)
 }
@@ -19,12 +20,13 @@ function nationalBar(s,over){
  const w=s.w,last=s.ledger.at(-1),lock=!!state.own
  $('nation').hidden=false
  $('nation').innerHTML=`<div class="bulletin"><div><small>${longStage(w)} · ${over?'Final edition':1914+s.r}</small><strong>${last?.note||'Europe at war. Will Britain send the BEF?'}</strong></div><div>${over?btn('journal','1946 verdict','on'):btn('cabinet','Cabinet','on',lock)} ${!state.id&&!over?btn('fast','Up to 5 years'):''}</div></div>
+ <div class="wire"><span>Berlin <b>${num(w.foreign?.bloc||0)}/100</b> · ${w.foreign?.fall?'France defeated in 1914':last?'France held in 1914':'French decision pending'}</span>${btn('powers','Foreign Office')} ${btn('audit','Test assumptions')}</div>
  <div class="numbers">${[['UK deaths',num(w.military+w.civilian)],['National debt',pounds(w.debt)],['Trade access',w.trade+'%'],['Cohesion',num(w.cohesion)],['Influence',num(w.influence)]].map(([k,v])=>`<div><small>${k}</small>${v}</div>`).join('')}</div>`
 }
 function cabinet(){
  const s=state.me,w=s.w,y=1914+s.r,peace=y===w.armistice+1
  modal(`<small>Cabinet minutes · ${y}</small><h2>${peace?'What sort of peace?':w.second===y?'Europe is at war again':longStage(w)}</h2>
- <p>${peace?'The balance at the armistice limits your influence. Reconstruction costs 5.5% of output this year and reduces resentment. Withdrawal saves money and weakens trust.':w.war?'Your commitment changes mobilisation, public spending and exposure to loss. Neutrality still leaves merchant trade exposed.':'The commitment you choose will apply if war returns. You can reconsider when a crisis breaks.'}</p>
+ <p>${peace?'Reconstruction costs 5.5% of output. Its effect on trust and resentment depends on British leverage. Under a German peace these are your negotiating aims, not terms you can dictate.':w.war?'Your commitment changes mobilisation, public spending and exposure to loss. Neutrality still leaves merchant trade exposed.':'The commitment you choose will apply if war returns. You can reconsider when a crisis breaks.'}</p>
  ${cabinetFields(s.c,peace)}
  <p>Guarantees cost 0.9% of output annually and build trust. Relief costs 1.6% and eases distress. Retrenchment raises revenue but strains households. Naval investment takes years to change shipping conditions.</p>
  ${row('Economic distress / diplomatic trust',num(w.stress)+' / '+num(w.trust))}${row('European radicalisation',num(w.radical)+' / 100')}
@@ -37,10 +39,11 @@ function advanceYears(){
  if(i&&s.w.armistice===1913+s.r)break
  state.me=seaStep(s,orders);orders=[]
  state.rival=seaStep(state.rival,seaBot(state.rival))
- if(state.me.w.war!==s.w.war||[1929,1939].includes(1914+state.me.r))break
+ if(state.me.w.foreign?.fall===1913+state.me.r||state.me.w.war!==s.w.war||[1929,1939].includes(1914+state.me.r))break
  }
  localStorage[save]=JSON.stringify(state);render()
  if(ended())longReport()
+ else if(state.me.w.foreign?.fall===1913+state.me.r)foreignOffice()
  else if(state.me.w.armistice===1913+state.me.r||state.me.w.second===1914+state.me.r)cabinet()
 }
 function longGuide(){
@@ -50,6 +53,7 @@ function longGuide(){
  <p>Britain vs history shows the annual accounts and tests your choices against 100 alternative worlds. The charts use <a href="https://www.naturalearthdata.com/">Natural Earth</a> coastlines. The shipping company experiences national conditions but is too small to determine them.</p>${btn('journal','Read the accounts','go')}`)
 }
 function longReport(){
+ book.scrollTop=0
  const {me:s,rival}=state,w=s.w,rows=s.ledger,y=1913+s.r
  const base=longReplay(rows,s.c.seed,true),a=base.w
  const verdict=x=>x.second?x.second+'–'+(x.end||'ongoing'):y===1946?'No second war':'None yet'
@@ -73,8 +77,9 @@ function longReport(){
  }).join('')
  modal(`<small>National accounts · ${s.r?'Through '+y:'Opening 1914'} · sequence ${s.c.seed}</small><h2>${w.second?'Second war · '+verdict(w):y===1946?'Peace held through 1946':'Will there be a second war?'}</h2>
  <p>${w.armistice?'First armistice in '+w.armistice+'. '+(w.treaty||'Settlement pending')+'. ':'The first war continues. '}${s.r?deaths(w)===deaths(a)&&w.debt===a.debt?'Deaths and debt match standard policy.':diff(deaths(w)-deaths(a),'UK deaths')+' and '+pounds(Math.abs(w.debt-a.debt))+(w.debt<=a.debt?' less':' more')+' debt than standard policy.':'Settle a year to see the consequences.'}</p>
+ <div class="flex">${btn('powers','Foreign Office','ink')}${btn('audit','Test assumptions','go')}</div>
  ${chart}<table><tr><th>Simulated Britain</th><th>Your path</th><th>Standard policy</th></tr>
- ${pair('Second war',verdict)}${pair('Military deaths',x=>num(x.military))}${pair('Civilian deaths',x=>num(x.civilian))}${pair('War outlay · 1914 prices',x=>pounds(x.spent))}${pair('Debt · current money',x=>pounds(x.debt))}${pair('Debt / output',x=>num(100*x.debt/x.output/x.prices)+'%')}${pair('Real output · 1914 = 100',x=>num(x.output/24.5))}${pair('Social cohesion / influence',x=>num(x.cohesion)+' / '+num(x.influence))}</table>
+ ${pair('France in 1914',x=>x.foreign?.fall?'Defeated':s.r?'Held':'Pending')}${pair('Years of German dominance',x=>x.foreign?.yearsDominant||0)}${pair('Second war',verdict)}${pair('Military deaths',x=>num(x.military))}${pair('Civilian deaths',x=>num(x.civilian))}${pair('War outlay · 1914 prices',x=>pounds(x.spent))}${pair('External security · 1914 £',x=>pounds(x.security||0))}${pair('Civilian output · 1914 £',x=>pounds(x.civilOutput||0))}${pair('Debt · current money',x=>pounds(x.debt))}${pair('Debt / output',x=>num(100*x.debt/x.output/x.prices)+'%')}${pair('Real output · 1914 = 100',x=>num(x.output/24.5))}${pair('Social cohesion / influence',x=>num(x.cohesion)+' / '+num(x.influence))}</table>
  ${last?`<p>${last.y} · ${num(last.forces)} mobilised at year end. ${num(last.military)} military and ${num(last.civilian)} civilian deaths. ${last.note}.</p>`:''}
  ${rival?row(ended()?result():'Company · you / rival',money(seaValue(s))+' / '+money(seaValue(rival))):''}
  ${state.id&&rival?row('Friend’s Britain · '+verdict(rival.w),num(deaths(rival.w))+' deaths · '+pounds(rival.w.debt)):''}
@@ -82,10 +87,58 @@ function longReport(){
  <details><summary>Compare with the historical record</summary><table><tr><th>Debt</th><th>You</th><th>Standard</th><th>Recorded</th></tr>${checkpoints}</table>
  <p><a href="https://escoe-website.s3.amazonaws.com/wp-content/uploads/2018/10/13143850/ONS-History-of-debt-measures.pdf#page=2">ONS national debt</a> is in nominal pounds. <a href="https://www.parliament.uk/business/publications/research/olympic-britain/the-economy/some-total/">Parliament</a> reports 252% of GDP in 1946. Output includes public war production and is distinct from living standards. The 1939 comparison uses the last pre-war year end in the reference case.</p>
  <p><a href="https://www.parliament.uk/business/publications/research/olympic-britain/crime-and-defence/the-fallen/">Parliament</a> reports 880,000 British forces deaths in the first war and 384,000 killed in combat in the second, with around 2,000 and 70,000 civilian deaths respectively. Your path has ${num(first)} military deaths in the first conflict and ${num(w.military-first)} in the second so far. Definitions differ. Our totals cover UK war deaths only, excluding other countries and wider imperial losses.</p></details>
- <details><summary>Annual Treasury ledger · £m</summary><p>Closing debt equals opening debt plus war spending, interest and programmes, less the primary surplus before these items. Negative surplus means a deficit. Opening debt was £650m.</p><div class="scroll"><table><tr><th>Year</th><th>Deaths</th><th>War</th><th>Interest</th><th>Extra</th><th>Surplus</th><th>Debt</th></tr>${ledger}</table></div></details>
+ <details><summary>Annual Treasury ledger · £m</summary><p>Closing debt equals opening debt plus war spending, interest and programmes, less the primary surplus before these items. Negative surplus means a deficit. Opening debt was £650m. Extra includes external security spending. Surplus includes an emergency levy above 250% debt to output, capped at 9% of output.</p><div class="scroll"><table><tr><th>Year</th><th>Deaths</th><th>War</th><th>Interest</th><th>Extra</th><th>Surplus</th><th>Debt</th></tr>${ledger}</table></div></details>
  <details><summary>Why war broke out or peace held</summary><p>Distress feeds resentment and radicalisation. Trust offsets them. After a rebuilding period, radicalisation and low trust raise the annual risk of renewed war. A crisis drawn below that risk starts war the following year.</p><div class="scroll"><table><tr><th>Year</th><th>Stress</th><th>Trust</th><th>Radical</th><th>Risk</th><th>Dispatch</th></tr>${timeline}</table></div></details>
- <details><summary>How your decisions enter the model</summary><p>The first war ends when cumulative exhaustion reaches 4.25 units. Commitment and foreign shocks affect both exhaustion and the balance of power. A balance below −1.25 leaves a continental bloc, above or equal to 1.25 gives the Allies the initiative, and the middle produces compromise. The peace terms affect resentment, public spending and trust.</p><p>By the armistice Britain's balance was ${w.armistice?w.balance.toFixed(2):'still undecided'}. Current resentment is ${num(w.resentment)}, distress ${num(w.stress)}, radicalisation ${num(w.radical)} and trust ${num(w.trust)}. After six years of rebuilding, every radicalisation point above 40 adds half a percentage point of annual risk, and each trust point above 50 removes 0.16 points. The effect builds over ten years. Risk is bounded between zero and 66%.</p><p>Fiscal choices change output and social cohesion. Naval priorities alter commercial access gradually. Political influence and cohesion are indicators, not inputs to the war decision. <a href="https://github.com/jxwalker/pax-britannica/blob/main/empire/model.mjs">Inspect all equations</a>.</p></details>
- <details><summary>Assumptions and limits</summary><p>Standard policy means continental commitment, historical naval mix, conventional diplomacy, a balanced programme and reparations. Reference sequence 46 was selected to match the historical war dates. Policy comparisons reuse identical shocks. The 100 replays use sequences 1–100 and repeat your decisions by calendar year, even when the world changes.</p>
+ <details><summary>How your decisions enter the model</summary><p>Ordinarily the first war ends when cumulative exhaustion reaches 4.25 units. Commitment and foreign shocks affect both exhaustion and the balance of power. A French defeat and a separate Russian peace can end it earlier. A French defeat or a balance below −1.25 gives Berlin the initiative. At +1.25 or above the Allies set terms. In between comes compromise. The peace terms affect resentment, public spending and trust.</p><p>By the armistice Britain's balance was ${w.armistice?w.balance.toFixed(2):'still undecided'}. Current resentment is ${num(w.resentment)}, distress ${num(w.stress)}, radicalisation ${num(w.radical)} and trust ${num(w.trust)}. After six years of rebuilding, every radicalisation point above 40 adds half a percentage point of annual risk, and each trust point above 50 removes 0.16 points. The effect builds over ten years. Great power rivalry, resistance to the bloc and US commitments also shift risk before the rebuilding adjustment. The annual range is zero to 66%.</p><p>Fiscal choices change output and social cohesion. Naval priorities alter commercial access gradually. Political influence and cohesion are indicators, not inputs to the war decision. <a href="https://github.com/jxwalker/pax-britannica/blob/main/empire/model.mjs">Inspect all equations</a>.</p></details>
+ <details><summary>Assumptions and limits</summary><p>Standard policy means continental commitment, historical naval mix, conventional diplomacy, a balanced programme and reparations. Reference sequence 46 was selected for the earlier model. With the new powers the standard replay ends the second war in 1944, a year early. The historical comparison is a calibration check only. Policy comparisons reuse identical shocks. The 100 replays use sequences 1–100 and repeat your decisions by calendar year, even when the world changes.</p>
  <p>Military deaths are the average mobilised population times wartime exposure and a loss rate varying by conflict, commitment and intensity. Civilian deaths use exposure, intensity and trade disruption. Borrowing accumulates from annual budgets. Rates are illustrative and calibrated against the historical scale, not independently estimated. See <a href="https://www.nam.ac.uk/explore/peace-and-commemoration">1918 strength</a> and <a href="https://hansard.parliament.uk/Commons/1946-12-03/debates/d4fc844f-42a8-4645-a739-6298fae8e292/Strengths%28VE-Day%29">1945 strength</a>.</p>
- <p>The <a href="https://encyclopedia.ushmm.org/content/en/article/the-great-depression">Depression</a> occurs in every run at varying intensity. European politics is simplified. A second European war stands in for WWII. Asia, genocide, occupation, decolonisation and independent foreign governments are outside this model. Cohesion and influence are illustrative indices out of 100. Avoiding war here cannot establish what would have happened historically.</p></details>`)
+ <p>The <a href="https://encyclopedia.ushmm.org/content/en/article/the-great-depression">Depression</a> occurs in every run at varying intensity. European politics is simplified. A second European war stands in for WWII. The powers use simplified decision rules. Pacific trade pressure is included, but a separate Asian war, atrocities, occupation losses and decolonisation are outside this model. Cohesion and influence are illustrative indices out of 100. Avoiding war here cannot establish what would have happened historically.</p></details>`)
+}
+function foreignOffice(){
+ const {ledger:rows,w,c,r}=state.me,f=w.foreign||foreignStart(),last=rows.at(-1)
+ const briefing=['Customs union or access to foreign credit','Sovereignty or accommodation','Coalition support or a separate peace','Foreign credit or domestic retrenchment','Balance Berlin or share its market','Regional preferences or open trade','Support Berlin or seek autonomy','Continental ties or commercial access']
+ const powers=v=>capitals.map((name,i)=>`<tr><td>${name}</td><td>${v?.powers?.actions[i]||'Pending'}</td><td>${briefing[i]}</td></tr>`).join('')
+ const title=!r?'The August crisis':f.bloc>=50?'Berlin dominates Europe':f.fall?'A contested German peace':'The European balance'
+ modal(`<small>Foreign Office · ${r?1913+r:'August 1914'}</small><h2>${title}</h2>
+ <p>${openings[c.opening??0]}. ${f.fall?'France accepted German terms. '+(f.russiaOut?'Russia left the war in '+f.russiaOut+'.':'Russia has yet to seek separate terms.'):r?'France held through the opening crisis.':'End the first year to receive the diplomatic telegrams.'}</p>
+ <div class="gauge"><i style="width:${f.bloc}%"></i></div>
+ ${row('German influence · dominance at 50',num(f.bloc)+' / 100')}
+ ${row('Years dominant / peak influence',f.yearsDominant+' / '+num(f.peak))}
+ ${row('Trade barriers · next year',num(f.barriers)+' points')}
+ ${row('US credit / Pacific pressure',num(f.credit)+' / '+num(f.pacific))}
+ ${row('Extra security spending this year',pounds(last?.insurance||0))}
+ ${row('Emergency levy this year',pounds(last?.levy||0))}
+ <h3>Decisions in ${r?1913+r:1914}</h3>
+ <table class="diplomats"><tr><th>Power</th><th>Choice</th><th>Interest</th></tr>${powers(last)}</table>
+ <p>Russia represents the Russian state across regimes. The eight governments reassess each year using the previous balance, their own pressures and a separate shock. Germany can offer access. France, Russia, Italy and America can resist the bloc. Japan affects trade pressure. Vienna and Constantinople can lose their independence.</p>
+ <details><summary>Earlier telegrams</summary>${rows.slice(0,-1).reverse().map(v=>`<details><summary>${v.y} · Berlin ${v.powers?.bloc??0}/100</summary><p>${v.note}</p><table class="diplomats">${powers(v)}</table></details>`).join('')||'No earlier decisions.'}</details>
+ <details><summary>Evidence behind the choices</summary><p>Germany’s <a href="https://comms.wp.worc.ac.uk/files/email-images/taster-presentations/history-virtual-taster-24-nov.pdf#page=18">September memorandum</a> contemplated a customs association. It establishes an ambition, not the feasibility or permanence of a German bloc.</p><p>Background on <a href="https://www.theworldwar.org/learn/about-wwi/italy-enters-world-war-i">Italian neutrality</a>, <a href="https://encyclopedia.1914-1918-online.net/wp-content/uploads/2023/01/ams/958322/pdf/1914-1918-Online-brest-litovsk_treaty_of-2014-11-30.pdf">Russia’s separate peace</a> and <a href="https://history.state.gov/historicaldocuments/frus1915/d67">Japan’s demands in China</a>. All decision thresholds are hypotheses.</p></details>
+ ${btn('audit','Test assumptions','go')} ${btn('journal','National accounts')}`)
+ book.scrollTop=0
+}
+function auditOffice(){
+ const {ledger,c}=state.me
+ const rows=Array.from({length:33},(_,i)=>ledger[i]||{policy:c})
+ const path=opening=>longReplay(rows,c.seed,false,{opening}).w
+ const held=path(2),lost=path(1),both=(name,fn)=>`<tr><td>${name}</td><td>${fn(held)}</td><td>${fn(lost)}</td></tr>`
+ const check=(title,options)=>{
+ const a=powerTrial(rows,{opening:0,...options})
+ return `<tr><td>${title}</td><td>${a.fall}</td><td>${a.war}</td><td>${a.both}</td><td>${a.debt}</td></tr>`
+ }
+ modal(`<small>Cabinet research · matched replays</small><h2>What if France fell?</h2>
+ <p>Two runs through 1946 with the same shocks and British policy. Only the 1914 outcome changes. ${ledger.length<33?'Future years keep your current choices.':'Each decision repeats by calendar year.'}</p>
+ <table><tr><th>Britain in 1946</th><th>France holds</th><th>German victory</th></tr>
+ ${both('First armistice',x=>x.armistice)}${both('Years Berlin dominant',x=>x.foreign.yearsDominant)}${both('Second war begins',x=>x.second||'None')}
+ ${both('UK deaths',x=>num(x.military+x.civilian))}${both('National debt',x=>pounds(x.debt))}${both('Cumulative civilian output',x=>pounds(x.civilOutput))}${both('Trade access',x=>x.trade+'%')}${both('UK influence',x=>num(x.influence))}</table>
+ <p>Civilian output is cumulative production less war and additional security spending in 1914 pounds. It does not measure household welfare. Debt is nominal. Extreme debt ratios are outside the model’s reliable range. It has no sovereign default mechanism. The forced victory assumes a bloc at 88/100 in 1914 only.</p>
+ <details><summary>Calibration check · ${referenceAudit().filter(v=>!v.pass).length} misses against seven benchmarks</summary><p>Standard policy, sequence 46, unconstrained opening. Tests use exact years, ±5% for nominal debt and ±10 percentage points for the debt ratio. The earlier model was fitted to these figures. This is not independent validation.</p><table><tr><th>Measure</th><th>Model</th><th>Record</th><th>Check</th></tr>${referenceAudit().map(v=>'<tr><td>'+v.name+'</td><td>'+num(v.model)+'</td><td>'+num(v.record)+'</td><td>'+(v.pass?'Within':'Miss')+'</td></tr>').join('')}</table></details>
+ <h3>Does the conclusion survive?</h3>
+ <p>100 paired runs per row. France is free to fall. Each row compares your policy with continental commitment and standard Cabinet choices under identical assumptions. Totals count runs, not historical odds.</p>
+ <div class="scroll"><table><tr><th>Change one assumption</th><th>France falls</th><th>War II</th><th>Trade-off</th><th>More debt</th></tr>
+ ${check('As selected',{})}${check('No BEF effect in 1914',{bef:3})}${check('Strong BEF effect',{bef:2})}${check('Open German market',{market:1})}${check('Closed German market',{market:2})}</table></div>
+ <p><b>Trade-off</b> counts runs with fewer UK deaths but lower civilian output than standard policy. More debt also compares with standard policy. France falls and War II count events on your path. Identical policies should give zero comparative differences.</p>
+ <details open><summary>Where bias remains</summary><p>Sending fewer people abroad directly lowers exposure and the assumed loss rate. A German bloc can raise borrowing, cut trade and reduce living standards, but the model does not simulate occupation of Britain, deaths outside the UK or political coercion forcing Britain into war. Neutrality is unusually safe by construction. A British death count cannot settle the moral or strategic question.</p>
+ <p>The three assumptions set British support in the French crisis to 0.19, 0.035 or 0.34 on a unit shock scale. Channel defence gets 28% of that effect, neutrality zero. The corresponding barrier coefficients are 0.32, 0.07 and 0.56. The null test removes only the opening effect. The annual rules remain in force.</p></details>
+ ${btn('powers','Foreign Office','ink')} ${btn('journal','National accounts')}`)
+ book.scrollTop=0
 }

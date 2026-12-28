@@ -3,9 +3,9 @@ const btn=(a,title,cl='',off=false)=>`<button data-a="${a}" class="${cl}" ${off?
 const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`
 const field=(id,label,list,val,off=false)=>`<div><label for="${id}">${label}</label><select id="${id}" ${off?'disabled':''}>${list.map((x,i)=>`<option value="${i}" ${i===val?'selected':''}>${x}</option>`).join('')}</select></div>`
 const delta=n=>`<b class="${n<0?'neg':'pos'}">${money(n)}</b>`
-const full=location.pathname?.startsWith('/campaign'),save=full?'pax.long.1':'pax.merchant.1',key=localStorage.seaKey??=crypto.randomUUID()
+const full=location.pathname?.startsWith('/campaign'),save=full?'pax.long.2':'pax.merchant.1',key=localStorage.seaKey??=crypto.randomUUID()
 let state=JSON.parse(localStorage[save]||'null')||fresh(full?longConfig():seaConfig()),orders=[],p=0,m=4,t=0,page=0,join='',busy=false,clock,trial,setupMode=false
-function fresh(c){return {me:seaStart(c),rival:seaStart(c.era===2?longConfig(c.seed):seaConfig(c.era,0,0,c.world))}}
+function fresh(c){return {me:seaStart(c),rival:seaStart(c.era===2?{...longConfig(c.seed),opening:c.opening,theory:c.theory}:seaConfig(c.era,0,0,c.world))}}
 function toast(x){$('toast').textContent=x;clearTimeout(clock);clock=setTimeout(()=>$('toast').textContent='',4200)}
 const ended=()=>seaEnd(state.me)||!!state.rival&&seaEnd(state.rival)
 const xy=([,x,y],home=false)=>home?[570+(x+4)*41,(60-y)*56]:[(x+96)*4,(74-y)*4.65]
@@ -126,6 +126,7 @@ document.addEventListener('change',e=>{
  const id=e.target.id,x=Number(e.target.value)
  if(book.open){
  if(full){
+ if(['opening','theory'].includes(id)&&!join)return longSetup({...trial,[id]:x})
  if(id==='scenario')return longSetup({...trial,seed:x?1+Math.floor(Math.random()*999999):46})
  if(!['policy','navy','budget','diplomacy','treaty'].includes(id))return
  const config=book.querySelector('[data-a="apply"]')?state.me.c:trial
@@ -187,6 +188,8 @@ document.addEventListener('click',async e=>{
  if(k==='cabinet')return cabinet()
  if(k==='apply'){book.close();render();return}
  if(k==='journal')return longReport()
+ if(k==='powers')return foreignOffice()
+ if(k==='audit')return auditOffice()
  if(k==='fast')return advanceYears()
  if(k==='compare'){if(state.me.w)return longReport();compareMode=true;return compare()}
  if(k==='new'||k==='host'){compareMode=false;join='';return full?longSetup():setup(seaConfig(),k==='host')}
@@ -210,6 +213,7 @@ document.addEventListener('click',async e=>{
  if(state.id)return sync('turn')
  state.me=seaStep(state.me,orders);state.rival=seaStep(state.rival,seaBot(state.rival));orders=[]
  localStorage[save]=JSON.stringify(state)
+ if(state.me.w?.foreign?.fall===1913+state.me.r){render();return foreignOffice()}
  if(state.me.w&&(ended()||state.me.w.armistice===1913+state.me.r||state.me.w.second===1914+state.me.r)){render();return ended()?longReport():cabinet()}
  }
  render()
@@ -224,7 +228,7 @@ async function boot(){
  join=location.hash.slice(6)
  try{let data=await api('info',join)
  if(data.me)reset(data)
- else if(data.era===2)longSetup(longConfig(data.seed))
+ else if(data.era===2)longSetup({...longConfig(data.seed),opening:data.opening??0,theory:data.theory??0})
  else setup({...seaConfig(data.era,1,0,data.world),penalty:data.penalty})
  }catch(e){toast(e.message)}
  }else if(!localStorage[save])full?longSetup():setup()
