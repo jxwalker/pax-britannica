@@ -230,10 +230,12 @@ export function longYear(w,c,y){
  w.military+=military;w.civilian+=civilian
  const oldGDP=w.output*w.prices
  w.prices*=war?1+(late?.054:.145)*fraction:1+(w.stress>26?-.021:.009)
- w.output*=1+.021+(relief?.005:0)-.0007*w.stress-(war?[.019,.011,.003][p]*fraction:0)+.0003*(access-94)
+ // Gross production includes public wartime output. It is not household welfare.
+ const mobilisation=war?[.015,.004,-.003][p]*fraction:0
+ w.output*=1+.021+(relief?.005:0)-.00035*w.stress+mobilisation+.0003*(access-94)
  const gdp=w.output*w.prices
  const interest=Math.round(w.debt*(war?.044:.036))
- const cost=war?Math.round((exposure*(late?550:525)/1e6+oldGDP*[.113,.078,.012][p]*fraction)*intensity):0
+ const cost=war?Math.round((exposure*(late?620:540)/1e6+oldGDP*[.113,.078,.012][p]*fraction)*intensity):0
  const aid=Math.round(gdp*((aids?.009:0)+(relief?.016:0)+(c.navy?.004:0)+(y===w.armistice+1&&c.treaty===1?.055:0)))
  const available=Math.round((war?gdp*([.143,.108,.029][p]*fraction+.042):w.debt*.038+gdp*.013)+gdp*((thrift?.016:0)-w.stress*.0004))
  const opening=w.debt,revenue=Math.min(available,opening+cost+interest+aid)

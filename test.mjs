@@ -189,7 +189,10 @@ const standard=lifetime(sea.longConfig()),channel=lifetime(sea.longConfig(46,1))
 assert.deepEqual([standard.w.armistice,standard.w.second,standard.w.end],[1918,1939,1945])
 assert.equal(channel.w.second,0)
 assert(standard.w.debt>channel.w.debt)
-assert.equal(standard.w.debt,23926)
+for(let [i,anchor] of [[5,7400],[24,7100],[32,24700]]){
+ assert(Math.abs(standard.ledger[i].debt/anchor-1)<.05)
+}
+assert(Math.abs(standard.w.debt/(standard.w.output*standard.w.prices)-2.52)<.10)
 for(let i=1;i<=100;i++){
  const history=standard.ledger
  assert.deepEqual(sea.longReplay(history,i,true),sea.longReplay(history,i))
