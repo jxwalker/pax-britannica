@@ -113,3 +113,7 @@ dialog{max-height:94dvh}
 #desk button.danger{background:#f8d2b8}
 #tabs button{padding:12px 3px;font-size:11px}
 @media(min-width:801px){#chart svg{min-width:0;max-height:calc(100dvh - 385px);min-height:290px}#bar,#news{padding:8px 2%}#desk{padding:12px 5%}#desk .order{padding:7px}#desk label{margin-top:6px}}
+#submit [data-a=clerk]{white-space:nowrap;padding:5px 7px;font-size:11px}
+#submit .flex+.flex{margin-top:7px}
+#news button{flex-shrink:0}
+@media(max-width:1050px){#news{flex-wrap:wrap}}

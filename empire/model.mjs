@@ -684,7 +684,7 @@ export function exchangeBot(s,other){
  board.forEach(({lots,lease,rate},m)=>{
   if(!loads[m]||lease)return
   const tight=loads[m]+theirs[m]>lots
-  const n=tight?(rate>30&&rand(m)>.5?24:12):6
+  const n=tight?(rate>=34&&lots<=5&&rand(m)>.72?36:rate>30&&rand(m)>.5?24:12):6
   const value=(tight?rate:theirs[m]?8:0)+rand(m)*3
   if(value>best&&v.cash>=n&&remaining>1&&(tight||theirs[m]&&rand(m+22)<.25)){best=value;bid={k:'bid',n,m}}
  })
@@ -699,3 +699,12 @@ export const shippingProjects=[
  [1933,'Standard cargo boxes',850,'Each processed load earns £4k more.'],
  [1938,'Overseas agencies',980,'Raise receipts on every cargo by 12%.']
 ]
+
+// Standing order never displaces a manual order or ties up the last £100k.
+export function standingRefit(s,orders){
+ if(s.q==null||orders.some(o=>o.k!=='bid')||s.cash-(orders[0]?.n||0)<132)return null
+ const age=s.ships.map(a=>voyageNo(s)-a.built)
+ const oldest=Math.max(0,...age)
+ if(oldest<12||Math.floor(oldest/12)*3*(132-voyageNo(s))<=32)return null
+ return {k:'refit',n:age.indexOf(oldest)}
+}

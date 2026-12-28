@@ -378,3 +378,32 @@ assert.equal(goLong('state.me.cargoLog.length'),132)
 assert(goLong('state.rival.ships.length')>=4)
 assert(longNodes.book.innerHTML.includes('Annual Treasury ledger'))
 console.log('Freight exchange: shared supply, 132 sealed quarters, UI and final accounts passed')
+const yardTest=sea.exchangeStart(cfg,0)
+yardTest.r=4
+yardTest.ships=[{built:0,m:1,p:0,n:0}]
+assert.deepEqual(sea.standingRefit(yardTest,[]),{k:'refit',n:0})
+assert.equal(sea.standingRefit(yardTest,[dock]),null)
+yardTest.cash=150
+assert.equal(sea.standingRefit(yardTest,[bid(24)]),null)
+yardTest.r=32;yardTest.q=3
+assert.equal(sea.standingRefit(yardTest,[]),null)
+await pressLong('close')
+await pressLong('exchange')
+await pressLong('apply')
+await pressLong('buy:4');await pressLong('turn')
+assert(longNodes.news.innerHTML.includes('Last quarter'))
+await pressLong('clerk')
+for(let i=0;i<4;i++){
+ await pressLong('fast')
+ if(longNodes.book.open)await pressLong('close')
+}
+assert.equal(goLong('state.me.refits'),1)
+console.log('Logbook, headline, delegated refits and cash limits passed')
+assert(longNodes.submit.innerHTML.includes('Auto refit · on'))
+for(let i=4;i<33;i++){
+ await pressLong('fast')
+ if(longNodes.book.open&&i<32)await pressLong('close')
+}
+assert.equal(goLong('state.me.r'),33)
+assert(Number.isFinite(goLong('seaValue(state.me)')))
+console.log('Completed delegated campaign',goLong('state.me.refits'),'refits')

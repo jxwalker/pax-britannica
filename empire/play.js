@@ -10,7 +10,7 @@ function toast(x){$('toast').textContent=x;clearTimeout(clock);clock=setTimeout(
 const ended=()=>seaEnd(state.me)||!!state.rival&&seaEnd(state.rival)
 const xy=([,x,y],home=false)=>home?[570+(x+4)*41,(60-y)*56]:[(x+96)*4,(74-y)*4.65]
 function route(i,port){
- let start=xy(seaPorts[port]),end=xy(seaMarkets[i]),west=port===1?[[1,51],[-6,49]]:[[-7,port===3?55:52],[-10,50]]
+ let start=xy(seaPorts[port]),end=xy(seaMarkets[i]),west=port===1?[[1,51],[-6,49]]:port===3?[[-5.4,55.4],[-5.7,54.6],[-5.25,53],[-5.7,51.5],[-10,50]]:port===2?[[-5.6,51.2],[-10,50]]:[[-4.7,53.5],[-5.6,52],[-5.7,51.5],[-10,50]]
  const suez=[[-12,40],[-6,36],[8,38],[15,35],[27,33],[32,31],[33,28],[43,12],[52,13]]
  const paths=[ [[-30,53],[-51,45]], [[-43,30],[-66,21],[-74,19]], [[-19,19],[-19,6],[-6,2]], [[-20,15],[-14,-8],[5,-32]], [...suez], [...suez,[74,4]], [...suez,[78,4],[94,6],[103,1]], [...suez,[78,4],[94,6],[104,1],[110,9]], [...suez,[89,-17],[111,-38],[135,-41],[149,-40]], [...suez,[85,-20],[112,-40],[148,-46]], [...suez,[80,-19]], [...suez,[51,7]] ]
  return 'M'+[start,...[...west,...paths[i]].map(([x,y])=>xy(['',x,y])),end].join(' L')
@@ -170,7 +170,7 @@ function reset(s,freshTime=false){
  book.close();render();beginClock(freshTime)
 }
 async function api(op,id=state.id){
- let res=await fetch('/empire/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,key,op,exchange:op==='new'&&full,q:state.me.q,c:op==='turn'?state.me.c:trial,r:state.me.r,orders})})
+ let res=await fetch('/empire/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,key,op,exchange:op==='new'&&full,q:state.me.q,c:op==='turn'?state.me.c:trial,r:state.me.r,orders:op==='turn'?freightOrders():orders})})
  let data=await res.json()
  if(!res.ok)throw Error(data)
  return data
@@ -226,6 +226,10 @@ document.addEventListener('click',async e=>{
  if(k==='m'){m=x;page=0}
  if(k==='p'){p=x;page=1}
  if(k==='t'){t=x;page=1}
+ if(k==='clerk'){
+ localStorage['pax.clerk']=localStorage['pax.clerk']==='on'?'off':'on'
+ render();return
+ }
  if(k==='manifest')return manifests()
  if(k==='buy'&&state.me.q!=null&&!state.own&&choicesList[x]?.k==='bid')orders=orders.filter(o=>o.k!=='bid')
  if(k==='buy'&&!state.own&&orders.length<2&&choicesList[x])orders.push(choicesList[x])
@@ -289,17 +293,17 @@ function steamRoutes(v){
 }
 function exchangeDesk(v,b,f){
  const j=voyageNo(v),rival=state.id?'Friend':'Cunard'
- const item=f.board[m],lease=item.lease,last=v.cargoLog.at(-1)
+ const item=f.board[m],lease=item.lease,last=state.me.cargoLog.at(-1)
  const bid=orders.find(o=>o.k==='bid'),action=orders.find(o=>o.k!=='bid')
  const lines=f.board.map((a,i)=>({i,...a,loss:Math.min(f.loads[i],a.lots)-f.shares[i]}))
- const pick=lines.find(a=>a.hot),threat=lines.find(a=>a.loss>0)
+ const pick=lines.find(a=>a.hot),threat=lines.filter(a=>a.loss>0).sort((a,b)=>Number(!!a.lease)-Number(!!b.lease)||b.loss*b.rate-a.loss*a.rate)[0]
  const concession=lease?(lease.seat===v.seat?'You':rival)+' · '+(lease.until-j)+' qtrs':'Open for bids'
  const label=i=>seaMarkets[i][0]
  const auction=`<div class="sale"><small>Priority · ${concession}</small>${lease?'':`<div class="bids">${[6,12,24,36].map(n=>{
   let id=choicesList.push({k:'bid',m,n})-1
   return btn('buy:'+id,money(n),bid?.m===m&&bid.n===n?'on':'',!!state.own||n>v.cash+(bid?.n||0))
  }).join('')}</div><small>First 3 loads for 4 quarters · losers refunded</small>`}</div>`
- const forecast=row('Cargo available',item.lots+' loads · '+money(item.rate)+'/load')+row('Your space / '+rival,f.loads[m]+' / '+f.theirs[m])+row('Expected aboard',f.shares[m]+' loads')
+ const forecast=row('Cargo available',item.lots+' loads · '+money(item.rate)+'/load')+row('Your space / '+rival,f.loads[m]+' / '+f.theirs[m])+row('Expected aboard',f.shares[m]+(f.shares[m]===1?' load':' loads'))
  const portList=field('port','Home port',seaPorts.map(([n],i)=>n+(v.ports[i]?' · '+f.berths[i]+' free':' · unbuilt')),p)
  let html=''
  if(page===0){
@@ -308,7 +312,7 @@ function exchangeDesk(v,b,f){
   ${order(v,{k:'port',p},v.ports[p]?'Expand docks':'Build docks')}
   ${v.ships.length?btn('tab:2','Move a ship here'):''}`
  }else if(page===2){
-  html='<h2>Fleet orders</h2>'+market()+portList+forecast+auction
+  html='<h2>Fleet orders</h2><p>Auto refit spends £32k on the oldest eligible ship when you leave an order free. It keeps £100k in reserve and checks payback before 1946 ends.</p>'+market()+portList+forecast+auction
   html+=v.ships.map((a,n)=>({a,n,...f.detail[n]})).sort((a,b)=>a.net-b.net).map(({a,n,units,net,age})=>
    '<h3>№ '+(n+1)+' · '+label(a.m)+' to '+seaPorts[a.p][0]+'</h3>'+row(units+' loaded · '+Math.floor(age/4)+' years',delta(net))+
    order(v,{k:'move',m,p,n},'Transfer to '+label(m))+order(v,{k:'refit',n},'Refit · save '+money(3*Math.floor(age/12))+'/qtr')).join('')||'<p>Buy your first ship under Shipping.</p>'
@@ -317,7 +321,7 @@ function exchangeDesk(v,b,f){
  }else if(page===5){
   html='<h2>Market returns</h2><p>Select a port to trade. Columns show available loads, your capacity and the rival’s capacity.</p>'+
    lines.map(a=>btn('m:'+a.i,label(a.i)+(a.hot?' ✦':'')+' · '+money(a.rate)+'<span>'+[a.lots,f.loads[a.i],f.theirs[a.i]].join(' / ')+'</span>','order '+(a.loss?'danger':''))).join('')+
-   '<h3>Recent sailings</h3>'+v.cargoLog.slice(-8).reverse().map(e=>row((1914+Math.floor(e.j/4))+' Q'+(1+e.j%4)+' · lost '+e.blocked,delta(e.net))).join('')
+   '<h3>Recent sailings</h3>'+state.me.cargoLog.slice(-8).reverse().map(e=>row((1914+Math.floor(e.j/4))+' Q'+(1+e.j%4)+' · lost '+e.blocked,delta(e.net))).join('')
  }
  if(html)$('desk').innerHTML=html
  if(!action&&v.ships.length&&page===0){
@@ -335,13 +339,21 @@ function exchangeDesk(v,b,f){
  const result=last?.awards.map(a=>(a.seat===v.seat?'You':rival)+' won '+label(a.m)+' at '+money(a.n)).join(' · ')
  const move=b?.cargoLog.at(-1)?.orders.find(o=>o.k!=='bid')
  const headline=last?[result,lost?rival+' took '+lost:'',move?rival+' · '+(move.k==='move'?'Moved to '+label(move.m):title(move)):'',last.rescue?'Rescue '+money(last.rescue):''].filter(Boolean).join(' · ')||'Steady trading':'Select a port, buy a ship and sail. Watch rival routes in coral.'
- $('news').innerHTML='<div><small>'+(last?'Last quarter · '+money(last.net)+' operating profit':'First sailing')+'</small><b>'+headline+'</b></div>'+btn('m:'+pick.i,label(pick.i)+' boom · '+money(pick.rate))+(threat?btn('m:'+threat.i,label(threat.i)+' at risk','on'):'')
- $('submit').innerHTML='<small>'+[action?title(action):'One order available',bid?title(bid):'Optional bid'].join(' · ')+'</small><div class="flex">'+btn('undo','Undo','',!orders.length||!!state.own)+btn('turn',!state.rival?'Invite friend':state.own?'Waiting for friend':state.id?'Seal quarter':'Sail Q'+(v.q+1)+' · '+(1914+v.r),'go',!!state.own)+'</div>'+
+ $('news').innerHTML='<div><small>'+(last?'Last quarter · '+money(last.net)+' operating profit':'First sailing')+'</small><b>'+headline+'</b></div>'+btn('m:'+pick.i,label(pick.i)+' boom · '+money(pick.rate))+(threat?btn('m:'+threat.i,label(threat.i)+' · '+threat.loss+' at risk','on'):'')
+ const clerk=localStorage['pax.clerk']==='on'
+ const pending=clerk&&!state.own&&standingRefit(state.me,orders)
+ const autoText=pending?'Clerk · '+title(pending)+' · £32k':'One order available'
+ const yard=btn('clerk','Auto refit · '+(clerk?'on':'off'),clerk?'on':'',!!state.own)
+ $('submit').innerHTML='<div class="flex"><small>'+[action?title(action):autoText,bid?title(bid):'Optional bid'].join(' · ')+'</small>'+yard+'</div><div class="flex">'+btn('undo','Undo','',!orders.length||!!state.own)+btn('turn',!state.rival?'Invite friend':state.own?'Waiting for friend':state.id?'Seal quarter':'Sail Q'+(v.q+1)+' · '+(1914+v.r),'go',!!state.own)+'</div>'+
  (f.missed?'<b class="neg">'+f.missed+' empty spaces · '+f.blocked+' lost to competition</b>':'')
+}
+function freightOrders(){
+ const auto=localStorage['pax.clerk']==='on'&&standingRefit(state.me,orders)
+ return auto?[...orders,auto]:orders
 }
 function sailQuarter(){
  const {me,rival}=state
- const pair=settleExchange([me,rival],[orders,exchangeBot(rival,me)])
+ const pair=settleExchange([me,rival],[freightOrders(),exchangeBot(rival,me)])
  if(!pair)throw Error('Check your sailing orders')
  ;[state.me,state.rival]=pair
  orders=[]
@@ -353,9 +365,9 @@ function manifests(){
  row('Your loads / rival loads',s.total+' / '+(b?.total||0))+row('Lost to competition',s.blocked+' loads')+
  row('Priority awards',s.won+' / '+(b?.won||0))+row('Refits',s.refits)+
  '<p>First call on three loads goes to the highest bidder for four quarters. Tied bids rotate by market and quarter.</p>'+
- '<div class="scroll"><table><tr><th>Quarter</th><th>Rival order</th><th>Bids · winner marked ✦</th><th>Lost</th><th>Operating profit</th></tr>'+
+ '<div class="scroll"><table><tr><th>Quarter</th><th>Your order</th><th>Rival order</th><th>Bids · winner marked ✦</th><th>Lost</th><th>Operating profit</th></tr>'+
  s.cargoLog.slice().reverse().map(e=>'<tr><td>'+(1914+Math.floor(e.j/4))+' Q'+(e.j%4+1)+'</td><td>'+
- (b?.cargoLog[e.j]?.orders.filter(o=>o.k!=='bid').map(title).join('')||'Idle')+'</td><td>'+
+ (e.orders.filter(o=>o.k!=='bid').map(title).join('')||'Idle')+'</td><td>'+(b?.cargoLog[e.j]?.orders.filter(o=>o.k!=='bid').map(title).join('')||'Idle')+'</td><td>'+
  e.bids.map((a,i)=>a?name(i)+' '+seaMarkets[a.m][0]+' '+money(a.n)+(e.awards.some(z=>z.seat===i)?' ✦':''):'').filter(Boolean).join('<br>')+
  '</td><td>'+e.blocked+'</td><td>'+money(e.net)+'</td></tr>').join('')+'</table></div>')
 }
