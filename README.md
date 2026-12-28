@@ -22,3 +22,7 @@ The historical premise uses the Commons debate of 3 August 1914. The subsequent 
 Use the main branch, Node 24, build command `npm run build && node test.mjs` and deploy command `npx wrangler deploy`. Wrangler rebuilds the Worker from tracked sources. The D1 binding in wrangler.jsonc names the dedicated rooms database. Forks must use their own database and initialise the schema once. No account tokens belong in the repository.
 
 Generate the standalone edition with `node portable.mjs` after building. For online play choose Play a friend, then Invite online. Share the generated invitation only with your opponent. They should open it on another device or in a separate browser profile.
+
+## The Railway Age
+
+Visit /rail for a separate single-player game against Northern & Eastern. The eight settlements form a fictional English coastal county in August 1914. Track and locomotive orders are priced in thousands of pounds. The company with the greater net asset value after 48 monthly settlements wins. Progress saves to this browser separately from the Cabinet game. The original illustration is embedded in the Worker. The tests include a full winning and losing railway campaign.

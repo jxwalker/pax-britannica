@@ -55,5 +55,5 @@ export default {async fetch(req,env){
  let path=new URL(req.url).pathname
  if(path==='/room'){try{return await room(req,env.DB)}catch(e){console.error(e.message);return reply('The telegraph is unavailable. Please try again.',503)}}
  if(path in pictures&&Object.hasOwn(pictures,path))return new Response(picture(path),{headers:{'Content-Type':'image/webp','Cache-Control':'public,max-age=86400'}})
- return new Response(page,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}})
+ return new Response(path==='/rail'||path==='/rail/'?rail:page,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}})
 }}

@@ -75,3 +75,30 @@ assert.equal(soloRun('state.g.r'),1)
 soloRun("document.onclick({target:{closest:()=>({dataset:{act:'restore'}})}})")
 assert.equal(soloRun('JSON.stringify(state.g)'),recorded)
 console.log('Solo fork and restore passed')
+import {initial,line,build,advance,forecast,upgrade,worth} from './rail/economy.mjs'
+const railHTML=await(await app.fetch(new Request('https://test/rail'),{DB})).text()
+const railElements={}
+const railCtx={localStorage:{getItem(){},setItem(){}},document:{getElementById:id=>railElements[id]??={innerHTML:'',setAttribute(){},addEventListener(){}},addEventListener(){},querySelector:()=>({})},structuredClone,requestAnimationFrame(){},clearTimeout(){},setTimeout(){}}
+vm.createContext(railCtx)
+vm.runInContext(railHTML.split('<script type="module">')[1].split('</script>')[0],railCtx)
+const railAct=code=>vm.runInContext(code,railCtx)
+railAct("act('town:0');act('town:1');act('build');act('next')")
+assert.equal(railAct('s.lines[0].loads[0].good'),'Coal')
+assert.equal(railAct('s.stocks[1]'),5)
+railAct("act('pick:1:2:0');act('build');act('next');act('page:Fleet');act('route:1')")
+assert.equal(railAct('s.lines[1].loads[0].good'),'Steel')
+railAct("act('page:Bank');act('loan');act('pay');act('page:Contracts')")
+assert.equal(railAct('s.debt'),0)
+let network=initial(),first=line(0,1),expected=forecast(network,first)
+assert(build(network,first));assert(!build(network,line(1,0)))
+advance(network);assert.equal(network.lines[0].profit,expected.profit)
+assert(upgrade(network,network.lines[0]));assert(!upgrade(network,network.lines[0]))
+for(let plan of [[],[[0,1,0],[1,2,0],[4,7,1],[5,6,0],[6,7,0],[4,3,1],[4,2,1]]]){
+ const c=initial()
+ for(let month=0;month<48;month++){
+ for(let args of plan)build(c,line(...args))
+ advance(c);assert(c.stocks.every(q=>q>=0&&q<=12))
+ }
+ assert.equal(c.month,48);assert.equal(worth(c)>worth(c,1),!!plan.length)
+}
+console.log('Railway UI, supply chains, construction, upgrades, bank, win and loss passed')
