@@ -60,7 +60,7 @@ export function seaPrice(s,o){
  let {k,m,p,t,n}=o||{}
  if(k==='city')return cityPrice(s,t,m)
  if(s.q!=null&&k==='project'&&Number.isInteger(t)&&shippingProjects[t]&&1914+s.r>=shippingProjects[t][0]&&!s.projects.includes(t))return shippingProjects[t][2]
- if(s.q!=null&&k==='bid'&&Number.isInteger(m)&&seaMarkets[m]&&[6,12,24,36].includes(n)&&!freightBoard(s)[m].lease)return n
+ if(s.q!=null&&!s.city?.control&&k==='bid'&&Number.isInteger(m)&&seaMarkets[m]&&[6,12,24,36].includes(n)&&!freightBoard(s)[m].lease)return n
  if(s.q!=null&&k==='refit'&&Number.isInteger(n)&&s.ships[n]&&voyageNo(s)-s.ships[n].built>=12)return 32
  if(k==='skip')return 0
  if(k==='bank'&&s.loan<300)return -100
@@ -641,7 +641,7 @@ export function settleExchange(firms,orders){
   const policy={...longConfig(s.c.seed),opening:s.c.opening,theory:s.c.theory}
   const baseline=exchangeCargo({...s,w:ref,c:policy},v[1-i])
   s.policyMargin=(s.policyMargin||0)+f.net-baseline.net
-  const entry={j,net:f.net,benchmark:baseline.net,blocked:f.blocked,awards,bids,orders:orders[i],
+  const entry={j,delivered:f.shares.map(n=>n*f.terms.access/100),net:f.net,benchmark:baseline.net,blocked:f.blocked,awards,bids,orders:orders[i],
    loads:f.shares.reduce((a,b)=>a+b,0),lost:f.loads.map((n,m)=>Math.min(n,f.board[m].lots)-f.shares[m])}
   s.cargoLog=[...old.cargoLog,entry];s.history=[...old.history,orders[i]];s.ledger=old.ledger.slice()
   s.cash+=f.net;s.blocked+=f.blocked;s.food+=f.food;s.exports+=f.exports;s.total+=entry.loads;s.missed+=f.missed
@@ -704,7 +704,7 @@ export function exchangeBot(s,other){
   const value=(tight?rate:theirs[m]?8:0)+rand(m)*3
   if(value>best&&v.cash>=n&&remaining>1&&(tight||theirs[m]&&rand(m+22)<.25)){best=value;bid={k:'bid',n,m}}
  })
- if(bid)orders.push(bid)
+ if(bid&&!s.city?.control)orders.push(bid)
  return orders
 }
 
@@ -828,6 +828,7 @@ function closeBooks(pair,orders,j){
    entry.dividend=dividend
   }
  }
+ auditCharter(pair,j,event)
  for(const s of pair)s.city.quote=cityQuote(s)
  for(const i of owners){
   a[i].target=a[1-i].quote
@@ -843,6 +844,14 @@ export function cityBot(s,other){
  if(a.offer?.by===other.seat&&a.offer.due===j)return order(3)
  if(a.offer||j<24)return null
  if(a.bonds&&s.cash>850&&(a.control||rate>=13||j>=122))return order(6)
+ if(a.control===1&&a.charter&&s.cash>=9){
+  const c=a.charter,remaining=c.due-j+1
+  const flow=serviceRoutes[c.route][1].reduce((n,m)=>n+Math.min(freightBoard(s)[m].lots,loadBook(s).loads[m]+loadBook(other).loads[m]),0)
+  if(flow*remaining*.94+c.delivered<c.target){
+   const action=charterPlan(s)
+   if(action)return action
+  }
+ }
  if(a.control===1&&a.bonds&&a.payout!==65)return order(8)
  if(a.control||s.ships.length<3)return null
  if(a.stake>=30&&a.freeze<=j){
@@ -855,4 +864,63 @@ export function cityBot(s,other){
   if(top)return order(7,top.m)
  }
  return null
+}
+
+// Fictional public service clauses in the merger charter. A missed term gives
+// the operator an eight-quarter recovery period before a compulsory flotation.
+export const serviceRoutes=[
+ ['Atlantic provisions',[0,1]],['Indian Ocean trade',[4,5]],['Pacific supply',[8,9]],
+ ['West African and Cape trade',[2,3]],['Asian manufactures',[6,7]],['Eastern provisions',[10,11]]
+]
+export function nextCharter(s,j,prior){
+ const war=s.w.war!==0,stress=s.w.trade<85
+ let route=Math.floor(weather(s.c.seed,j,621)*6)
+ if(stress||war)route=[0,2,5][route%3]
+ if(route===prior?.route)route=(route+1)%6
+ const term=Math.min(8,131-j)
+ if(!term)return null
+ const target=term*(war?5:4)
+ return {route,term,target,delivered:0,due:j+term,warning:prior?.warning||false,
+  met:prior?.met||0,reason:war?'Wartime priority':stress?'Restricted trade':'Peacetime contract'}
+}
+export function charterPlan(s){
+ const c=s.city?.charter
+ if(!c)return null
+ const routes=serviceRoutes[c.route][1],loads=loadBook(s).loads
+ const m=loads[routes[0]]<=loads[routes[1]]?routes[0]:routes[1]
+ const sources=s.ships.map((a,index)=>({...a,index})).filter(a=>!routes.includes(a.m))
+ sources.sort((a,b)=>(s.city.ports.includes(a.m)-s.city.ports.includes(b.m))||loads[b.m]-loads[a.m])
+ const boat=sources[0]
+ if(!boat)return null
+ return {k:'move',m,p:boat.p,n:boat.index}
+}
+function auditCharter(pair,j,event){
+ const parent=pair.find(s=>s.city.control===1)
+ if(!parent)return
+ const child=pair[1-parent.seat],a=parent.city,b=child.city
+ if(!a.charter){
+  a.charter=b.charter=nextCharter(parent,j)
+  return
+ }
+ const c=a.charter,ports=serviceRoutes[c.route][1]
+ const units=pair.reduce((n,f)=>n+ports.reduce((v,m)=>v+f.cargoLog.at(-1).delivered[m],0),0)
+ c.delivered=Math.round((c.delivered+units)*100)/100
+ c.latest=units
+ b.charter=c
+ if(j!==c.due)return
+ const pass=c.delivered>=c.target
+ event(parent.seat,serviceRoutes[c.route][0]+(pass?' fulfilled':' short')+' · '+Math.floor(c.delivered)+'/'+c.target)
+ if(!pass&&c.warning){
+  const proceeds=Math.floor(b.quote*.65)
+  parent.cash+=proceeds
+  for(const x of [a,b]){
+   x.control=x.stake=x.incoming=0
+   x.charter=null;x.closed=null;x.blocked=x.freeze=j+5
+  }
+  event(parent.seat,'Forced flotation · £'+proceeds+'k received')
+  return
+ }
+ c.warning=!pass
+ c.met+=Number(pass)
+ a.charter=b.charter=nextCharter(parent,j,c)
 }

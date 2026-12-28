@@ -304,7 +304,7 @@ function exchangeDesk(v,b,f){
  const pick=lines.find(a=>a.hot),threat=lines.filter(a=>a.loss>0).sort((a,b)=>Number(!!a.lease)-Number(!!b.lease)||b.loss*b.rate-a.loss*a.rate)[0]
  const concession=lease?(lease.seat===v.seat?'You':rival)+' · '+(lease.until-j)+' qtrs':'Open for bids'
  const label=i=>seaMarkets[i][0]
- const auction=`<div class="sale"><small>Priority · ${concession}</small>${lease?'':`<div class="bids">${[6,12,24,36].map(n=>{
+ const auction=v.city?.control?'<p>Under common ownership, free cargo is shared without new bids.</p>':`<div class="sale"><small>Priority · ${concession}</small>${lease?'':`<div class="bids">${[6,12,24,36].map(n=>{
   let id=choicesList.push({k:'bid',m,n})-1
   return btn('buy:'+id,money(n),bid?.m===m&&bid.n===n?'on':'',!!state.own||n>v.cash+(bid?.n||0))
  }).join('')}</div><small>First 3 loads for 4 quarters · losers refunded</small>`}</div>`
@@ -351,7 +351,7 @@ function exchangeDesk(v,b,f){
  const pending=clerk&&!state.own&&standingRefit(state.me,orders)
  const autoText=pending?'Clerk · '+title(pending)+' · £32k':'One order available'
  const yard=btn('clerk','Auto refit · '+(clerk?'on':'off'),clerk?'on':'',!!state.own)
- $('submit').innerHTML='<div class="flex"><small>'+[action?title(action):autoText,bid?title(bid):'Optional bid'].join(' · ')+'</small>'+yard+'</div><div class="flex">'+btn('undo','Undo','',!orders.length||!!state.own)+btn('turn',!state.rival?'Invite friend':state.own?'Waiting for friend':state.id?'Seal quarter':'Sail Q'+(v.q+1)+' · '+(1914+v.r),'go',!!state.own)+'</div>'+
+ $('submit').innerHTML='<div class="flex"><small>'+[action?title(action):autoText,bid?title(bid):v.city?.control?'Group fleet':'Optional bid'].join(' · ')+'</small>'+yard+'</div><div class="flex">'+btn('undo','Undo','',!orders.length||!!state.own)+btn('turn',!state.rival?'Invite friend':state.own?'Waiting for friend':state.id?'Seal quarter':'Sail Q'+(v.q+1)+' · '+(1914+v.r),'go',!!state.own)+'</div>'+
  (f.missed?'<b class="neg">'+f.missed+' empty spaces · '+f.blocked+' lost to competition</b>':'')
 }
 function freightOrders(){
@@ -383,11 +383,12 @@ function cityBar(s,b){
  const a=s.city
  if(!a||!b)return ''
  const bid=a.offer,other=state.id?'Friend':'Cunard',attack=bid?.by===b.seat
- const msg=bid?(attack?'Hostile offer':'Offer lodged')+' · '+money(bid.price)+' · closes '+cityDate(bid.due):
+ const clause=a.charter
+ const msg=clause?(clause.warning?'Final warning · ':'')+serviceRoutes[clause.route][0]+' · '+Math.floor(clause.delivered)+'/'+clause.target+' by '+cityDate(clause.due):bid?(attack?'Hostile offer':'Offer lodged')+' · '+money(bid.price)+' · closes '+cityDate(bid.due):
  a.control===1?other+' acquired · dividends '+money(a.income):a.control===-1?other+' owns your line · paid '+money(a.paid):
  'Your stake in '+other+' '+a.stake+'%  ·  Their stake in you '+a.incoming+'%'
- const risk=attack||!a.control&&a.incoming>=30
- return '<div class="citywire '+(risk?'warn':'')+'">'+btn('tab:6',ended()?'Final review':risk?'Defend control':'Boardroom',page===6?'on':'')+'<strong>'+msg+'</strong>'+btn('bridge','Policy impact '+money(s.policyMargin||0))+'</div>'
+ const risk=clause?.warning||attack||!a.control&&a.incoming>=30
+ return '<div class="citywire '+(risk?'warn':'')+'">'+btn('tab:6',ended()?'Final review':clause?'Group charter':risk?'Defend control':'Boardroom',page===6?'on':'')+'<strong>'+msg+'</strong>'+btn('bridge','Policy impact '+money(s.policyMargin||0))+'</div>'
 }
 function boardroom(v,other){
  const a=v.city
@@ -404,10 +405,21 @@ function boardroom(v,other){
  let h='<small>London · '+cityDate(j)+'</small><h2>Boardroom</h2>'
  if(j<24)h+='<p>Share dealing opens in 1920. Build earnings and cash reserves now. Terminals are available under Works.</p>'
  if(a.control){
+  const c=a.charter
+  if(c){
+   const [name,markets]=serviceRoutes[c.route],move=charterPlan(v),remaining=c.due-j+1
+   const capacity=loadBook(v).loads,second=loadBook(other).loads
+   const expected=markets.reduce((n,m)=>n+Math.min(freightBoard(v)[m].lots,capacity[m]+second[m]),0)
+   h+='<div class="sale"><small>'+c.reason+' · '+remaining+' quarters left</small><h3>'+name+'</h3>'+
+   row('Delivered / required',Math.floor(c.delivered)+' / '+c.target)+row('Group loads before disruption',expected)+
+   markets.map(i=>row(seaMarkets[i][0]+' · your ships / theirs',capacity[i]+' / '+second[i])).join('')+
+   '<p>'+(c.warning?'Final warning. A second shortfall forces a sale.':'Two consecutive shortfalls force a sale at 65% of the subsidiary quotation.')+' Delivered cargo counts after trade restrictions. Fictional merger rule.</p>'+
+   (move?order(v,move,'Move № '+(move.n+1)+' to '+seaMarkets[move.m][0]):'')+btn('tab:2','Choose a ship')+'</div>'
+  }
   h+='<div class="sale"><small>'+cityDate(a.closed.j)+' · completed</small><h3>'+(a.control===1?'You own '+rival:rival+' owns your line')+'</h3><p>The subsidiary continues trading. The parent receives '+(a.control===1?a.payout:other.city.payout)+'% of positive operating profits above a £150k cash reserve. Keep governing Britain through 1946.</p>'+row('Dividends to date',money(a.paid+a.income))+block(8,'Set dividend 65%')+block(9,'Set dividend 20%')+'</div>'
  }else{
   h+='<div class="stakes"><div><small>You own</small><strong>'+a.stake+'%</strong> of '+rival+'</div><div><small>They own</small><strong>'+a.incoming+'%</strong> of you</div></div>'
-  if(offer)h+='<div class="sale"><small>'+ (attack?'Hostile offer':'Your cash offer')+'</small><h3>'+money(offer.price)+' in escrow</h3><p>Closes at the end of '+cityDate(offer.due)+'. '+(attack?(a.trusts<2?'Place shares with trustees to block the bid.':'Trustee placements exhausted. The board must accept.'):'The rival can still block the deal.')+'</p></div>'
+  if(offer)h+='<div class="sale"><small>'+ (attack?'Hostile offer':'Your cash offer')+'</small><h3>'+money(offer.price)+' in escrow</h3><p>Closes at the end of '+cityDate(offer.due)+'. '+(attack?(a.trusts<2?'Place shares with trustees to block the bid.':'Trustee placements exhausted. The board must accept.'):'The rival can use any remaining trustee placement.')+'</p></div>'
   else if(pressure)h+='<p class="neg">'+rival+' has the votes to launch an offer. Watch their cash.</p>'
   if(a.blocked>j)h+='<p>Protected until '+cityDate(a.blocked)+'.</p>'
   h+=block(3,'Block with trustees')
@@ -415,7 +427,7 @@ function boardroom(v,other){
   h+=row('Your quotation',money(a.quote))+row(rival+' quotation',money(a.target))+row('Their cash',money(other.cash))
   if(a.freeze>j)h+='<p>Purchases suspended until '+cityDate(a.freeze)+'.</p>'
   if(!offer)h+=block(0,'Buy 10% of '+rival)+block(1)+block(2,'Buy out '+rival)+row('Remaining shares + 20% premium',money(tender))+
-   '<p>Build a 30% stake to make a cash offer. A 40% stake reduces the final cheque. Both boards have two quarters to respond. Cross bids cancel. Final offers close for entry after 1946 Q2.</p>'
+   '<p>Build a 30% stake to make a cash offer. A 40% stake reduces the final cheque. Both boards have two quarters to respond. Cross bids cancel. After purchase you must keep the group supplied. Two consecutive missed contracts force a sale. Final offers close for entry after 1946 Q2.</p>'
  }
  h+='<h3>Merchant bank</h3>'+row(credit,access+'% access')+row('Bonds outstanding / ceiling',money(a.bonds)+' / '+money(limit))+row('Annual floating interest',rate+'%')+
  block(5)+block(6)+block(4)+row('Founders retain',100-10*a.issues-5*a.trusts+'%')+
