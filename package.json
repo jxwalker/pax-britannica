@@ -1,0 +1,1 @@
+{"type":"module","scripts":{"db:generate":"drizzle-kit generate","build":"node assemble.mjs && bash scripts/build.sh && node scripts/validate-artifact.mjs"},"devDependencies":{"drizzle-kit":"0.31.10","drizzle-orm":"0.45.2"}}

@@ -1,2 +1,24 @@
-# pax-britannica
-Pax Britanica game
+# Pax Britannica | The August Cabinet
+
+Open the separate Pax_Britannica_1914.html in a current desktop browser. The portable edition embeds both illustrations. Choose Play against AI or Play a friend. The latter offers one-device play and correspondence between two copies. For correspondence, share the invite and the three telegrams per round in order. After each resolution London must send the opening key before making the next decision. Keep the same browser and file location. One resume slot per browser. Play by trust, since the portable version is client-side.
+
+## Hosted edition
+
+Node 24+ has everything needed to assemble the Worker, run the SQLite and game tests and produce the portable file.
+
+    npm run build
+    node test.mjs
+    node portable.mjs
+    node preview.mjs
+
+Preview uses ephemeral SQLite on 127.0.0.1:4714. Open an invitation in a different browser profile for the second seat. Deploy dist/server/index.js as a Cloudflare Worker with a D1 binding named DB. Apply drizzle/0000_big_hydra.sql once to a fresh database before serving requests. Use HTTPS. Only schema authoring needs the packages in package-lock.json.
+
+Online rooms store a guest credential per browser, with an unlisted first-claim invite. Commands use revision-checked updates, submitted orders are omitted from the other seat until resolution. No clock. Room expiry follows seven days of inactivity, with expired records cleaned on new room creation. This is a private playtest build. Apply request quotas before open registration. Changing browser profile loses the seat. Neither player should share local storage. Hosted invite publication and browser rendering have not been verified.
+
+The historical premise uses the Commons debate of 3 August 1914. The subsequent negotiations, currencies, settlement and coefficients are game inventions. The synthesised chime is a UI effect. The two Edwardian-style illustrations were generated for the game.
+
+## Cloudflare Workers Builds
+
+Use the main branch, Node 24, build command `npm run build && node test.mjs` and deploy command `npx wrangler deploy`. Wrangler rebuilds the Worker from tracked sources. The D1 binding in wrangler.jsonc names the dedicated rooms database. Forks must use their own database and initialise the schema once. No account tokens belong in the repository.
+
+Generate the standalone edition with `node portable.mjs` after building. For online play choose Play a friend, then Invite online. Share the generated invitation only with your opponent. They should open it on another device or in a separate browser profile.
