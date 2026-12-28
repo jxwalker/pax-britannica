@@ -167,3 +167,64 @@ responseReady({ok:true,json:async()=>execute('({...state,locked:[false,true]})')
 await poll
 assert.equal(execute('orders.length'),2)
 console.log('Both local orders retained while a friend submitted in the background')
+
+function lifetime(c){
+ let company=sea.seaStart(c)
+ for(let i=0;i<33;i++){
+ const prev=company
+ company=sea.seaStep(company,i===0?[ship,dock]:i===1?[link,mill]:[])
+ const a=company.ledger.at(-1)
+ assert.equal(a.debt,prev.w.debt+a.cost+a.interest+a.aid-a.revenue)
+ assert.equal(company.w.military,prev.w.military+a.military)
+ assert.equal(company.w.civilian,prev.w.civilian+a.civilian)
+ assert(Number.isFinite(company.cash)&&a.debt>=0)
+ }
+ assert.equal(company.ledger.at(-1).y,1946)
+ assert.equal(company.ships.length,1)
+ assert(sea.seaEnd(company))
+ assert.deepEqual(sea.longReplay(company.ledger,c.seed).w,company.w)
+ return company
+}
+const standard=lifetime(sea.longConfig()),channel=lifetime(sea.longConfig(46,1))
+assert.deepEqual([standard.w.armistice,standard.w.second,standard.w.end],[1918,1939,1945])
+assert.equal(channel.w.second,0)
+assert(standard.w.debt>channel.w.debt)
+assert.equal(standard.w.debt,23926)
+for(let i=1;i<=100;i++){
+ const history=standard.ledger
+ assert.deepEqual(sea.longReplay(history,i,true),sea.longReplay(history,i))
+}
+const longHtml=await(await app.fetch(new Request('https://test/campaign'),{DB})).text()
+const longNodes={},longActions={}
+let longBrowser={...browser,location:{pathname:'/campaign',hash:''},localStorage:{},document:{getElementById:i=>longNodes[i]??={showModal(){this.open=true},close(){this.open=false},querySelector(){return true}},addEventListener:(k,fn)=>longActions[k]=fn}}
+vm.createContext(longBrowser)
+const goLong=c=>vm.runInContext(c,longBrowser)
+goLong(longHtml.split('<script type="module">')[1].split('</script>')[0])
+const pressLong=a=>longActions.click({target:{closest:()=>({dataset:{a}})}})
+assert(longNodes.book.innerHTML.includes('Begin in August'))
+await pressLong('solo')
+await pressLong('buy:0');await pressLong('buy:2');await pressLong('turn')
+await pressLong('fast')
+assert(longNodes.book.innerHTML.includes('What sort of peace'))
+longActions.change({target:{id:'treaty',value:'1'}})
+await pressLong('apply')
+for(let i=0;i<15&&!goLong('ended()');i++){await pressLong('fast');if(!goLong('ended()'))await pressLong('close')}
+assert.equal(goLong('state.me.r'),33)
+assert(longNodes.book.innerHTML.includes('Annual Treasury ledger'))
+assert.equal(goLong('state.me.w.treaty'),'Reconstruction pact')
+assert.equal(goLong('state.me.w.second'),0)
+let cfg=sea.longConfig()
+seaId=(await sail(0,'new',{c:cfg})).id
+assert.equal((await sail(1,'info')).seed,46)
+await sail(1,'join',{c:sea.longConfig(47)},400)
+await sail(1,'join',{c:cfg})
+await sail(0,'turn',{c:sea.longConfig(99),orders:[],r:0},400)
+for(let r=0;r<33;r++){
+ await sail(0,'turn',{c:sea.longConfig(46,1),r,orders:[]})
+ let hidden=await sail(1,'get')
+ assert(!hidden.cabinet&&!hidden.cabinets&&!hidden.pending)
+ let round=await sail(1,'turn',{c:cfg,r,orders:[]})
+ assert.equal(round.me.r,r+1)
+ if(r===32){assert.deepEqual(round.me.w,standard.w);assert.deepEqual(round.rival.w,channel.w)}
+}
+console.log('Long campaign, 33 financial reconciliations, 100 paired histories, peace, war and a complete online match passed')

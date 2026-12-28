@@ -64,3 +64,19 @@ td:first-child,th:first-child{text-align:left}
 @media(max-width:800px){#chart svg{min-width:0}#desk .order{padding:7px}#desk p{margin:6px 0;font-size:14px}#desk select{padding:6px}#desk label{margin:6px 0 2px}#desk h2{font-size:22px}#news{gap:8px}#submit{padding:8px 4%}#desk{padding-bottom:24px}}
 @media(max-width:490px){#chart svg{min-width:545px}#chart{overflow-x:auto}#stats{font-size:14px}}
 @media(max-width:490px){#chart svg{min-width:0}svg text{font-size:22px}svg .sub{display:none}}
+#switch{color:#ffdd9b;white-space:nowrap}
+.campaign{display:block;background:#154652;color:#ffe5ad;text-decoration:none;padding:12px;margin-bottom:10px;font-size:15px}
+#nation{background:#092935;border-top:1px solid #58727a;border-bottom:3px double #b99964;padding:10px 2.5%}
+.bulletin,.numbers{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.bulletin>div:last-child{white-space:nowrap}
+.bulletin strong{font-size:17px;font-weight:400}
+.numbers{margin-top:9px;font-variant-numeric:tabular-nums}
+.numbers small{letter-spacing:1px}
+.scroll{overflow:auto}
+.scroll table{min-width:450px}
+@media(max-width:1250px){header,nav{flex-wrap:wrap;justify-content:center}}
+@media(max-width:670px){.bulletin{flex-wrap:wrap}.bulletin strong{font-size:15px}.numbers{gap:6px;font-size:13px}.numbers small{letter-spacing:0;font-size:9px}nav{gap:6px}#switch{font-size:11px}}
+.trend{display:flex;height:58px;align-items:end;gap:2px;border-bottom:1px solid #ba9a60;background:repeating-linear-gradient(0deg,#ad94522a 0 1px,transparent 1px 18px)}
+.trend span{flex:1;background:#30746f}
+.trend .phase1,.trend .phase2{background:#a94e32}
+.trend+.flex{margin:4px 0 12px}
