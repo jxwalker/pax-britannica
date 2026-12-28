@@ -1,5 +1,5 @@
 const warChoices=[...seaPolicies,'Follow first policy','Neutral · disengage & self-finance']
-const paceNames=['60 min · Express','90 min · Standard','120 min · Cabinet','240 min · Two games of 120']
+const paceNames=['Express · fewer reviews','Standard','Cabinet · shorter classic advances','Paired campaigns']
 const targets=[60,90,120,120]
 const agenda={
  1914:['The continental commitment','Will Britain send an army, enter the war at sea, or declare neutrality? Consider whether France can survive without British backing.','policy'],
@@ -35,6 +35,7 @@ function readiness(w){
 }
 function briefing(s){
  const w=s.w,y=1914+s.r
+ if(s.q!=null&&(y-1914)%4===0&&!agenda[y]&&w.armistice+1!==y&&w.second!==y)return ['The Commons votes','Choose a commercial programme for the next four years. A stressed electorate can leave you dependent on coalition partners.']
  if(w.second===y)return ['A second war begins','Reconsider your second-war policy now. Neutrality can preserve trading links. Full isolation cuts access to external finance as well.']
  if(w.armistice+1===y)return ['What sort of peace?','Reconstruction costs 5.5% of output. Under a German peace the British proposal carries less weight.']
  return agenda[y]||[longStage(w),'Review the budget before the next annual settlement.']
@@ -72,7 +73,7 @@ function tick(){
  if(!waiting&&!inactive&&!pausedClock&&gap>0&&gap<5000&&!ended())activeTime+=gap
  lastTick=now
  const face=$('timeFace')
- if(face)face.textContent=`${Math.floor(activeTime/60000)}:${String(Math.floor(activeTime/1000)%60).padStart(2,'0')} / ${targets[state.me.c.pace??1]} min${ended()?' · final':waiting?' · waiting':pausedClock||inactive?' · paused':''}`
+ if(face)face.textContent=`${Math.floor(activeTime/60000)}:${String(Math.floor(activeTime/1000)%60).padStart(2,'0')}${ended()?' · final':waiting?' · waiting':pausedClock||inactive?' · paused':''}`
  localStorage[clockSave]=String(activeTime)
 }
 function beginClock(fresh=false){
@@ -85,12 +86,12 @@ function timePanel(){
  const pace=state.me.c.pace??1
  book.scrollTop=0
  modal(`<small>Campaign clock</small><h2>${paceNames[pace]}</h2><p>${Math.floor(activeTime/60000)} minutes of active play · ${state.me.r} of 33 years settled.</p>
- <p>${pace===0?'Use the five-year advance between major decisions.':pace===1?'Allow about 2 minutes 44 seconds per annual turn.':'Allow about 3 minutes 38 seconds per annual turn.'} ${pace===3?'The four-hour format is two separate campaigns. Solo players can start a matched return game from the final report. Friends can swap policies in a fresh reference room.':''}</p>
+ <p>Each year closes after four sailings in Freight Exchange or a single turn in Classic. Paired campaigns let you replay the same shocks.</p>
  <p>No deadline. Time pauses while waiting for your opponent, when this tab is hidden and after two minutes without interaction. Time is personal to this browser. No timing data is sent to a server.</p>
  ${btn('pauseClock',pausedClock?'Resume clock':'Pause clock','go')}`)
 }
 function reviewDue(s){
- return !!s.w&&(s.w.second===1914+s.r||s.w.armistice===1913+s.r||
+ return !!s.w&&((s.q!=null&&s.r%4===0)||s.w.second===1914+s.r||s.w.armistice===1913+s.r||
  ((s.c.pace??1)>0&&!!agenda[1914+s.r])||s.ledger.at(-1)?.plan?.demand)
 }
 function afterYear(){
@@ -106,7 +107,7 @@ function sessionReport(s){
  const minutes=Math.floor(activeTime/60000)
  const target=targets[pace]
  const old=state.firstLeg
- let html=row('Active time · this browser',minutes+' min / '+target+' min')
+ let html=row('Active time · this browser',minutes+' min '+Math.floor(activeTime/1000%60)+' sec')
  if(!ended()||pace!==3)return html
  if(state.id)return html+'<p>For a second game, create another room with the same reference sequence and reverse your policies.</p>'
  if(!old)return html+btn('returnLeg','Play the return game · same world','go')+'<p>Start again in 1914 under the same shocks. Your first result is retained for comparison. You can change policies in Cabinet before trading.</p>'
@@ -121,7 +122,7 @@ function sessionReport(s){
 function returnLeg(){
  const s=state.me,w=s.w
  if(!ended()||state.id||state.firstLeg||s.c.pace!==3)return
- const start=fresh({...s.ledger[0].policy})
+ const start=fresh({...s.ledger[0].policy},s.q!=null)
  start.firstLeg={minutes:Math.floor(activeTime/60000),second:w.second,deaths:w.military+w.civilian,debt:w.debt,gaps:w.plan.gaps,value:seaValue(s)}
  localStorage[save]=JSON.stringify(start)
  reset(start,true);cabinet()

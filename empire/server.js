@@ -12,7 +12,7 @@ async function seaRoom(req,db){
  }
  if(op==='new'){
  id=crypto.randomUUID()
- let s={keys:[key,null],firms:[seaStart(c),null],pending:[null,null]}
+ let s={keys:[key,null],firms:[b.exchange&&c.era===2?exchangeStart(c,0):seaStart(c),null],pending:[null,null]}
  await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run()
  await db.prepare('INSERT INTO rooms VALUES(?,?,?,?)').bind('sea-'+id,JSON.stringify(s),0,expires).run()
  return view(s,0)
@@ -27,17 +27,17 @@ async function seaRoom(req,db){
  if(s.keys[1])return reply('Both seats taken. Resume in your original browser.',403)
  if(op==='info')return reply({era,world,penalty,seed,opening,theory})
  if(op!=='join'||c.era!==era||c.seed!==seed||c.opening!==opening||c.theory!==theory||c.world!==world||c.penalty!==penalty)return reply('Use the same market conditions as the host',400)
- i=1;s.keys[i]=key;s.firms[i]=seaStart(c)
- }else if(op==='turn'&&s.firms[1]&&!s.firms.some(seaEnd)&&s.firms[i].r===r&&!s.pending[i]){
+ i=1;s.keys[i]=key;s.firms[i]=s.firms[0].q!=null?exchangeStart(c,1):seaStart(c)
+ }else if(op==='turn'&&s.firms[1]&&!s.firms.some(seaEnd)&&s.firms[i].r===r&&s.firms[i].q===b.q&&!s.pending[i]){
  if(s.firms[i].w){
  if(!longValid(c)||['seed','opening','theory'].some(k=>c[k]!==s.firms[i].c[k]))return reply('Invalid cabinet',400)
  s.cabinets??=[null,null];s.cabinets[i]=longClean(c)
  }
- if(!seaPlan(s.firms[i],orders))return reply('Check your orders',400)
+ if(!(s.firms[i].q!=null?exchangePlan:seaPlan)(s.firms[i],orders))return reply('Check your orders',400)
  s.pending[i]=orders.map(({k,p,m,t,n})=>({k,p,m,t,n}))
  if(s.pending.every(Boolean)){
  if(s.cabinets){s.firms.forEach((f,a)=>f.c=s.cabinets[a]);delete s.cabinets}
- s.firms=s.firms.map((f,a)=>seaStep(f,s.pending[a]))
+ s.firms=s.firms[0].q!=null?settleExchange(s.firms,s.pending):s.firms.map((f,a)=>seaStep(f,s.pending[a]))
  s.pending=[null,null]
  }
  }else return view(s,i)

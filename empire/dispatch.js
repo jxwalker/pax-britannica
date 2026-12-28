@@ -9,20 +9,20 @@ function longSetup(c=longConfig()){
  book.scrollTop=0
  trial={...planningDefaults,...c};c=trial
  modal(`<small>Merchant Lines · The long campaign</small><h2>${join?'Join a friend':'Britain, 1914–1946'}</h2>
- <p>33 annual turns. Choose a pace, with no deadline. Solo games allow several years per move. Friends submit one year together.</p>
- ${field('pace','Play time target',paceNames,c.pace)}
+ <p>Freight exchange · 132 quarterly sailings. Compete for cargo and bid against Cunard or a friend. Cabinet meets annually. Classic keeps the original 33 annual turns.</p>
+ ${field('pace','Cabinet reviews',paceNames,c.pace)}
  ${cabinetFields(c,false)}
  <details><summary>Service budgets, aircraft and overseas credit</summary>${planningFields(c)}</details>
  ${field('opening','France in 1914',openings,c.opening,!!join)}
  <div class="cols">${field('theory','Modelling assumptions',hypotheses,c.theory,!!join)}${field('scenario','World events',['Reference sequence','New sequence'],Number(c.seed!==46),!!join)}</div>
  <p>${c.opening===1?'France accepts German terms in 1914. Berlin starts with 88 out of 100 influence. Russia can continue the war and the bloc can fracture.':c.opening===2?'France remains in the war through 1914, regardless of Britain’s decision.':'Eight governments respond each year. France may fall even if Britain sends the BEF.'} Reference sequence 46 repeats the same shocks. Friends share the opening and assumptions.</p>
- <div class="flex">${join?btn('join','Join match','go'):btn('solo','Begin in August 1914','go')+btn('create','Play a friend','ink')}</div>
- <p>Cabinet decisions carry forward until you change them. Solo progress saves annually. Starting again replaces the long campaign save.</p>${!join&&localStorage[save]?btn('resume','Resume campaign'):''} <a href="/empire">Short games</a>`)
+ <div class="flex">${join?btn('join','Join match','go'):btn('exchange','Begin in August 1914','go')+btn('solo','Classic · annual')+btn('create','Play a friend','ink')}</div>
+ <p>Cabinet decisions carry forward until you change them. Solo progress saves after each move. Starting again replaces the long campaign save.</p>${!join&&localStorage[save]?btn('resume','Resume campaign'):''} <a href="/empire">Short games</a>`)
 }
 function nationalBar(s,over){
  const w=s.w,last=s.ledger.at(-1),lock=!!state.own
  $('nation').hidden=false
- $('nation').innerHTML=`<div class="bulletin"><div><small>${longStage(w)} · ${over?'Final edition':1914+s.r}</small><strong>${last?.note||'Europe at war. Will Britain send the BEF?'}</strong></div><div>${over?btn('journal','1946 verdict','on'):btn('cabinet','Cabinet','on',lock)} ${!state.id&&!over?btn('fast',s.c.pace>=2?'Up to 2 years':'Up to 5 years'):''}</div></div>
+ $('nation').innerHTML=`<div class="bulletin"><div><small>${longStage(w)} · ${over?'Final edition':1914+s.r}</small><strong>${last?.note||'Europe at war. Will Britain send the BEF?'}</strong></div><div>${over?btn('journal','1946 verdict','on'):btn('cabinet','Cabinet','on',lock)} ${!state.id&&!over?btn('fast',s.q!=null?'Sail to year end':s.c.pace>=2?'Up to 2 years':'Up to 5 years'):''}</div></div>
  <div class="wire">${btn('time','<span id="timeFace">Clock</span>')} ${btn('independent','Can we go it alone?')}<span>Berlin <b>${num(w.foreign?.bloc||0)}/100</b> · ${w.foreign?.fall?'France defeated in 1914':last?'France held in 1914':'French decision pending'}</span>${btn('powers','Foreign Office')} ${btn('audit','Test assumptions')}</div>
  <div class="numbers">${[['UK deaths',num(w.military+w.civilian)],['National debt',pounds(w.debt)],['Trade access',w.trade+'%'],['Cohesion',num(w.cohesion)],['Influence',num(w.influence)]].map(([k,v])=>`<div><small>${k}</small>${v}</div>`).join('')}</div>`
 }
@@ -31,9 +31,11 @@ function cabinet(){
  const s=state.me,w=s.w,y=1914+s.r,peace=y===w.armistice+1
  s.c={...planningDefaults,...s.c}
  const [title,question]=briefing(s)
+ const party=w.coalition
  modal(`<small>Cabinet minutes · ${y}</small><h2>${title}</h2>
  <p>${question}</p>
  ${s.ledger.at(-1)?.plan?.demand?'<p class="neg">'+s.ledger.at(-1).note+'</p>':''}
+ ${s.q==null?'':`<div class="sale"><small>Commons · ${party?(party.minority?'Minority':'Majority')+' · confidence '+party.confidence:'Opening session'}</small>${(y-1914)%4===0?field('mandate','Election platform',['No programme','Treasury restraint','Labour compact'],s.c.mandate):'Next vote in '+(y+4-(y-1914)%4)}<p>Four-year terms. Treasury restraint saves 0.5% of output at a cost of 0.6 cohesion annually. Labour buys one cohesion point for 0.9% of output. Wages cost £1.25k per ship each quarter and mills earn £2k extra per load. A minority pays 1.2% of output to break its spending pledge. Election dates and blocs are fictional.</p></div>`}
  ${cabinetFields(s.c,peace)}
  <h3>Service estimates</h3>
  ${planningFields(s.c)}
@@ -43,6 +45,10 @@ function cabinet(){
 }
 function advanceYears(){
  if(state.id||ended())return
+ if(state.me.q!=null){
+ do{sailQuarter()}while(state.me.q)
+ localStorage[save]=JSON.stringify(state);render();afterYear();return
+ }
  for(let i=0;i<(state.me.c.pace>=2?2:5)&&!ended();i++){
  const s=state.me
  if(i&&s.w.armistice===1913+s.r)break
@@ -54,6 +60,8 @@ function advanceYears(){
  afterYear()
 }
 function longGuide(){
+ if(state.me.q!=null)return modal('<h2>Beat the rival by 1946</h2><p>Company value is cash plus 70% of capital assets less debt and rescue penalties. Britain has a separate national verdict.</p><h3>First sailing</h3><p>Pick a port in Prices, buy a tramp in Shipping and sail. You get one business order plus one optional sealed bid each quarter. Sail to year end leaves the remaining orders blank while Cunard keeps trading.</p><h3>Compete for cargo</h3><p>Both fleets draw on the same supply. A winning bid reserves first call on three loads for four quarters including this one. The rest is shared, with unused loads redistributed. Ties rotate by port and quarter. Only winners pay. Forecasts assume unchanged rival orders and exclude the pending auction. Watch the logbook for the actual outcome.</p><h3>Invest</h3><p>Fleet lets you transfer or refit ships. Age adds £3k per quarter every three years. Connect a British factory by rail to the correct landing port to increase revenue. Works unlocks capital projects. Receivers charge double the value of any rescue. National policy settles at year end.</p>')
+
  modal(`<h2>Two balance sheets</h2><p>Build the more valuable company by the end of 1946. The national accounts show separately whether that success was good for Britain. A receivership keeps the timeline going, but each pound of rescue money costs two pounds of equity.</p>
  <h3>First orders</h3><p>Buy a Bombay tramp and expand Liverpool. End the year. Under Industry, connect Liverpool to Manchester and build a cotton mill. Fleet lets you reassign ships. You have two orders a year. Each overseas market supplies six loads, allocated in purchase order.</p>
  <h3>Steer Britain</h3><p>Open Cabinet to change policy before any year. Multi-year advance executes your orders once and carries your policy forward without buying anything else. It pauses at war transitions and major dates. Friends play one year at a time with sealed orders.</p>
@@ -85,6 +93,7 @@ function longReport(){
  modal(`<small>National accounts · ${s.r?'Through '+y:'Opening 1914'} · sequence ${s.c.seed}</small><h2>${w.second?'Second war · '+verdict(w):y===1946?'Peace held through 1946':'Will there be a second war?'}</h2>
  <p>${w.armistice?'First armistice in '+w.armistice+'. '+(w.treaty||'Settlement pending')+'. ':'The first war continues. '}${s.r?deaths(w)===deaths(a)&&w.debt===a.debt?'Deaths and debt match standard policy.':diff(deaths(w)-deaths(a),'UK deaths')+' and '+pounds(Math.abs(w.debt-a.debt))+(w.debt<=a.debt?' less':' more')+' debt than standard policy.':'Settle a year to see the consequences.'}</p>
  <div class="flex">${btn('powers','Foreign Office','ink')}${btn('audit','Test assumptions','go')}</div>
+ ${s.q!=null&&rival?'<h3>'+(ended()?result():'Shipping returns')+'</h3>'+row('Freight carried · you / rival',s.total+' / '+rival.total)+row('Loads lost to competition',s.blocked+' / '+rival.blocked)+row('Priority bids won',s.won+' / '+rival.won)+btn('manifest','Open shipping logbook'):''}
  ${sessionReport(s)}
  ${btn('independent','Supply, credit and isolation scenarios')}
  ${chart}<table><tr><th>Simulated Britain</th><th>Your path</th><th>Standard policy</th></tr>

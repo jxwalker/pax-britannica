@@ -5,7 +5,7 @@ const field=(id,label,list,val,off=false)=>`<div><label for="${id}">${label}</la
 const delta=n=>`<b class="${n<0?'neg':'pos'}">${money(n)}</b>`
 const full=location.pathname?.startsWith('/campaign'),save=full?'pax.long.2':'pax.merchant.1',key=localStorage.seaKey??=crypto.randomUUID()
 let state=JSON.parse(localStorage[save]||'null')||fresh(full?longConfig():seaConfig()),orders=[],p=0,m=4,t=0,page=0,join='',busy=false,clock,trial,setupMode=false
-function fresh(c){return {me:seaStart(c),rival:seaStart(c.era===2?{...longConfig(c.seed),opening:c.opening,theory:c.theory}:seaConfig(c.era,0,0,c.world))}}
+function fresh(c,live=false){if(live)return {me:exchangeStart({...c,mandate:c.mandate||1},0),rival:exchangeStart({...longConfig(c.seed),opening:c.opening,theory:c.theory},1)};return {me:seaStart(c),rival:seaStart(c.era===2?{...longConfig(c.seed),opening:c.opening,theory:c.theory}:seaConfig(c.era,0,0,c.world))}}
 function toast(x){$('toast').textContent=x;clearTimeout(clock);clock=setTimeout(()=>$('toast').textContent='',4200)}
 const ended=()=>seaEnd(state.me)||!!state.rival&&seaEnd(state.rival)
 const xy=([,x,y],home=false)=>home?[570+(x+4)*41,(60-y)*56]:[(x+96)*4,(74-y)*4.65]
@@ -20,6 +20,7 @@ function marker(pos,d,name,sub,id,on,built){
  return `<g data-a="${id}" transform="translate(${x} ${y})"><path d="M0 0L${u} ${v}" stroke="#e9c580"/><circle r="${on?10:6}" fill="${on?'#e47140':built?'#ffd269':'#123744'}" stroke="#ffe0a1" stroke-width="2"/><circle r="17" fill="transparent" opacity="0"/><g transform="translate(${u} ${v})" text-anchor="middle"><rect x="-52" y="-16" width="104" height="33" fill="transparent"/><text>${name}</text><text class="sub" y="15">${sub}</text></g></g>`
 }
 function draw(v){
+ const liveRates=v.q!=null?freightBoard(v):null
  const home=page===1,land=home?britPath:worldPath
  let chart=`<svg viewBox="0 0 1120 618" aria-label="${home?'British Isles':'Merchant shipping chart'}"><defs><pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M56 0H0V56" fill="none" stroke="#a4d4bc" opacity=".21"/></pattern><linearGradient id="land" x2="0.5" y2="1"><stop stop-color="#ead6a7"/><stop offset="1" stop-color="#bfa879"/></linearGradient></defs><path fill="url(#grid)" d="M0 0H1120V618H0Z"/><path d="${land}" stroke="#8ca998" stroke-width="9" opacity=".38"/><path fill="url(#land)" stroke="#fae9b9" stroke-width="1.5" d="${land}"/><g transform="translate(101 476)" opacity=".78"><circle r="41" fill="none" stroke="#e5c686"/><circle r="35" fill="none" stroke="#e5c686"/>${[0,90,180,270].map(a=>`<g transform="rotate(${a})"><path fill="#ebd6a6" d="M0 -52L9 0H0Z"/><path fill="#9b7841" d="M0 -52L-9 0H0Z"/></g>`).join('')}<text x="-6" y="-59">N</text></g>`
  if(home){
@@ -30,31 +31,37 @@ function draw(v){
  chart+='<text class="ocean" x="122" y="186">NORTH ATLANTIC</text><text class="ocean" x="588" y="454">INDIAN OCEAN</text>'
  seaMarkets.forEach((a,i)=>chart+=`<path d="${route(i,p)}" stroke="#e3dfb9" opacity=".32" fill="none" stroke-dasharray="4 6"/>`)
  chart+=`<path d="${route(m,p)}" stroke="#ffd063" stroke-width="3" fill="none" stroke-dasharray="7 5"/>`
- v.ships.forEach((a,i)=>{let d=route(a.m,a.p)
+ if(v.q!=null)chart+=steamRoutes(v)
+ else v.ships.forEach((a,i)=>{let d=route(a.m,a.p)
  chart+=`<path d="${d}" fill="none" stroke="#fb9464" stroke-width="2.5"/><g class="boat"><path d="M-14 0H14L8 6H-9Z" fill="#142331" stroke="#fff4cd"/><path d="M-8 -1V-5H6V-1M-4 -5V-10H0V-5" fill="#ffe7ba"/><animateMotion path="${d}" dur="${15+seaMarkets[a.m][4]}s" begin="-${(i*5+6)%17}s" repeatCount="indefinite"/></g>`})
- seaMarkets.forEach((a,i)=>chart+=marker(xy(a),a[6],a[0],a[3],'m:'+i,m===i,v.ships.some(s=>s.m===i)))
+ seaMarkets.forEach((a,i)=>chart+=marker(xy(a),a[6],a[0],liveRates?a[3]+' · £'+liveRates[i].rate+'k'+(liveRates[i].hot?' ✦':''):a[3],'m:'+i,m===i,v.ships.some(s=>s.m===i)))
  chart+=marker(xy(seaPorts[p]),[-62,-36],seaPorts[p][0],'Home docks','tab:1',false,true)
  }
- $('chart').innerHTML=chart+'</svg>'
+ const canvas=$('chart'),now=canvas.querySelector?.('svg')?.getCurrentTime?.()||0
+ canvas.innerHTML=chart+'</svg>'
+ canvas.querySelector?.('svg')?.setCurrentTime?.(now)
 }
 function title(o){
  const {k,n,p,m,t}=o
- return ({ship:(n?'Liner':'Tramp')+' · '+seaMarkets[m]?.[0],move:'Move ship '+(n+1),rail:'Rail to '+seaTowns[t]?.[0],port:seaPorts[p]?.[0]+' docks',mill:seaTowns[t]?.[3],bank:'Draw £100k',repay:'Repay £100k'})[k]
+ return ({bid:'Bid '+money(n)+' '+seaMarkets[m]?.[0],project:shippingProjects[t]?.[1],refit:'Refit № '+(n+1),ship:(n?'Liner':'Tramp')+' · '+seaMarkets[m]?.[0],move:'Move ship '+(n+1),rail:'Rail to '+seaTowns[t]?.[0],port:seaPorts[p]?.[0]+' docks',mill:seaTowns[t]?.[3],bank:'Draw £100k',repay:'Repay £100k'})[k]
 }
 let choicesList=[]
 function order(v,o,label=title(o)){
  let price=seaPrice(v,o)
  if(price===null)return ''
- let after=seaPlan(v,[o]),id=choicesList.push(o)-1
- return btn('buy:'+id,`<span>${money(Math.abs(price))}</span>${label}${after?'<br><small>Profit change '+delta(seaCargo(after).net-seaCargo(v).net)+'</small>':''}`,'order',!after||orders.length>=2||!!state.own)
+ const live=v.q!=null
+ let after=live?exchangePlan(v,[o]):seaPlan(v,[o]),id=choicesList.push(o)-1
+ const estimate=a=>live?exchangeCargo(a,state.rival||exchangeStart(v.c,1)).net:seaCargo(a).net
+ return btn('buy:'+id,`<span>${money(Math.abs(price))}</span>${label}${after?'<br><small>Profit change '+delta(estimate(after)-estimate(v))+'</small>':''}`,'order',!after||(live?orders.some(a=>a.k!=='bid'):orders.length>=2)||!!state.own)
 }
 const ports=v=>field('port','Home port',seaPorts.map(([name],i)=>name+(v.ports[i]?' · '+(v.ports[i]*3+1)+' slots':' · unbuilt')),p)
 const market=()=>field('market','Overseas trade',seaMarkets.map(a=>a[0]+' · '+a[3]),m)
 function render(){
- const {me:s,rival:b,id,own}=state,h=seaHistory[s.c.era],over=ended(),v=over?s:seaPlan(s,orders),f=over?null:seaCargo(v),ev=s.w?longEvent(s.r):seaEvents[s.r],last=s.ledger.at(-1)
+ const {me:s,rival:b,id,own}=state,h=seaHistory[s.c.era],over=ended(),live=s.q!=null,v=over?s:live?exchangePlan(s,orders):seaPlan(s,orders),f=over?null:live?exchangeCargo(v,b||exchangeStart(s.c,1)):seaCargo(v),ev=s.w?longEvent(s.r):seaEvents[s.r],last=s.ledger.at(-1)
  choicesList=[]
- $('stats').innerHTML=[['Accounts',s.w?Math.min(1946,1914+s.r):over?h.year+s.r/2:(s.r%2?'H2 ':'H1 ')+(h.year+Math.floor(s.r/2))],['Cash',money(v.cash)],['Forecast',f?money(f.net):'Closed'],['Your worth',money(seaValue(v))],[id?'Friend':'Cunard AI',b?money(seaValue(b)):'Waiting']].map(([k,x])=>`<div><small>${k}</small>${x}</div>`).join('')
+ $('stats').innerHTML=[['Accounts',live&&!over?(1914+s.r)+' Q'+(s.q+1):s.w?Math.min(1946,1914+s.r):over?h.year+s.r/2:(s.r%2?'H2 ':'H1 ')+(h.year+Math.floor(s.r/2))],['Cash',money(v.cash)],[live?'Est. / qtr':'Forecast',f?money(f.net):'Closed'],['Your worth',money(seaValue(v))],[id?'Friend':'Cunard AI',b?money(seaValue(b)):'Waiting']].map(([k,x])=>`<div><small>${k}</small>${x}</div>`).join('')
  $('bar').innerHTML=`<div><small>${page===1?'Great Britain · Inland trade':'Imperial trade · Shipping lanes'}</small>${seaPolicies[s.w?commitment(s.w,s.c):s.c.policy]} · ${seaCapital[s.c.navy]}</div><div>${btn('tab:0','Sea routes',page!==1?'on':'')} ${btn('tab:1','Britain',page===1?'on':'')}</div>`
+ if(live)$('bar').innerHTML='<div class="flags"><b>◆ You · '+v.ships.length+'</b> <b>◆ '+(id?'Friend':'Cunard')+' · '+(b?.ships.length||0)+'</b></div><div>'+btn('tab:0','Sea routes',page!==1?'on':'')+btn('tab:1','Britain',page===1?'on':'')+btn('manifest','Logbook')+'</div>'
  if(s.w){nationalBar(s,over);if(startedClock)tick()}
  draw(v)
  $('news').innerHTML=`<div><small>${over?'Final accounts':'Market news · '+(s.r+1)+' of '+h.rounds}</small><b>${over?result():ev[0]}</b></div><div>${over?'Open Britain vs history to replay your decisions.':ev[1]}${last?'<br>Last profit '+money(last.net)+' · '+last.missed+' unused slots':''}</div>${id?btn('copy','Invite link'):btn('host','Play a friend')}`
@@ -62,12 +69,14 @@ function render(){
  let a=seaMarkets[m],town=seaTowns[t]
  let html=''
  if(over)html='<h2>'+result()+'</h2>'+row('Your company',money(seaValue(s)))+row('Rival',money(seaValue(b)))+row('Food delivered',num(s.food))+row('Processed exports',num(s.exports))+btn('compare','Compare with history','go')
+ else if(live&&![1,3].includes(page))html=''
  else if(page===0)html=`<h2>Open a shipping line</h2>${market()}${ports(v)}${row('Free dock slots',f.berths[p])}${row(a[3]+' · base rate',money(a[5])+' / load')}${v.ports[p]?order(v,{k:'ship',m,p,n:0},'Tramp · 3 loads')+order(v,{k:'ship',m,p,n:1},'Cargo liner · 5 loads'):order(v,{k:'port',p})}${v.ports[p]?order(v,{k:'port',p},'Expand docks'):''}<p>Choose a market on the chart. Ships sail every turn. Six loads available per overseas market.</p>${v.ships.length?btn('tab:2','Reassign a ship') :''}`
- else if(page===1)html=`<h2>Ports &amp; factories</h2>${ports(v)}${order(v,{k:'port',p},v.ports[p]?'Add 3 slots':'Build 4 slots')||'Docks complete'}${field('town','Factory town',seaTowns.map(z=>z[0]+' · '+z[3]),t)}<p>Bring ${town[4].toLowerCase()} from ${seaMarkets.find(z=>z[3]===town[4])[0]} to ${seaPorts[p][0]}. A rail link and factory process up to four loads each turn at £16k extra per load before disruption.</p>${order(v,{k:'rail',p,t})||(v.ports[p]?'Rail connected':'Build docks first')}${order(v,{k:'mill',t})||'<p>Factory built</p>'}`
+ else if(page===1)html=`<h2>Ports &amp; factories</h2>${ports(v)}${order(v,{k:'port',p},v.ports[p]?'Add 3 slots':'Build 4 slots')||'Docks complete'}${field('town','Factory town',seaTowns.map(z=>z[0]+' · '+z[3]),t)}<p>Bring ${town[4].toLowerCase()} from ${seaMarkets.find(z=>z[3]===town[4])[0]} to ${seaPorts[p][0]}. A rail link and factory process up to four loads each turn at ${live?(v.projects.includes(3)?'£10k':'£6k'):'£16k'} extra per load before disruption.</p>${order(v,{k:'rail',p,t})||(v.ports[p]?'Rail connected':'Build docks first')}${order(v,{k:'mill',t})||'<p>Factory built</p>'}`
  else if(page===2)html=`<h2>Fleet register</h2>${market()}${ports(v)}<p>Choose a new route above. Each transfer costs £9k.</p>`+v.ships.map((a,n)=>`<h3>${n+1}. ${seaMarkets[a.m][0]} to ${seaPorts[a.p][0]}</h3>${row(f.detail[n].units+' of '+(a.n?5:3)+' slots used',delta(f.detail[n].net))}${order(v,{k:'move',m,p,n},'Transfer here')}`).join('')+(!v.ships.length?'Buy a ship under Shipping.':'')
- else html='<h2>Balance sheet</h2>'+row('Debt · '+f.terms.finance+'% per turn',money(v.loan))+row('Fleet & works at 70%',money(Math.floor(v.cost*.7)))+row('Overheads incl. interest',money(f.overhead))+row('Net forecast',delta(f.net))+order(v,{k:'bank'})+order(v,{k:'repay'})+'<h3>Rival holdings</h3>'+(b?row('Ships / factories / rail',[b.ships.length,b.mills.length,b.rail.length].join(' / '))+seaPolicies[b.w?commitment(b.w,b.c):b.c.policy]:'Awaiting friend')
+ else html='<h2>Balance sheet</h2>'+row('Debt · '+f.terms.finance+(live?'% per year':'% per turn'),money(v.loan))+row('Fleet & works at 70%',money(Math.floor(v.cost*.7)))+row('Overheads incl. interest',money(f.overhead))+row('Net forecast',delta(f.net))+order(v,{k:'bank'})+order(v,{k:'repay'})+'<h3>Rival holdings</h3>'+(b?row('Ships / factories / rail',[b.ships.length,b.mills.length,b.rail.length].join(' / '))+seaPolicies[b.w?commitment(b.w,b.c):b.c.policy]:'Awaiting friend')
  $('desk').innerHTML=html
  $('submit').innerHTML=over?btn('new','New campaign','go'):`<small>${orders.length}/2 · ${orders.map(title).join(' · ')||'Select up to two orders'}</small><div class="flex">${btn('undo','Undo','',!orders.length||!!own)}${btn('turn',!b?'Invite friend':own?'Waiting for friend':id?'Seal orders':s.w?'End '+(1914+s.r):'Sail · 6 months','go',!!own)}</div>${f.missed?'<b class="neg">'+f.missed+' empty slots. Check docks and markets.</b>':''}`
+ if(live&&!over)exchangeDesk(v,b,f)
 }
 function result(){
  const {me:a,rival:b}=state
@@ -161,7 +170,7 @@ function reset(s,freshTime=false){
  book.close();render();beginClock(freshTime)
 }
 async function api(op,id=state.id){
- let res=await fetch('/empire/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,key,op,c:op==='turn'?state.me.c:trial,r:state.me.r,orders})})
+ let res=await fetch('/empire/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,key,op,exchange:op==='new'&&full,q:state.me.q,c:op==='turn'?state.me.c:trial,r:state.me.r,orders})})
  let data=await res.json()
  if(!res.ok)throw Error(data)
  return data
@@ -179,8 +188,8 @@ async function sync(op){
  try{
  const next=await api(op)
  if(poll&&(prior!==state||busy))return
- if(next.me.w&&next.me.r===state.me.r)next.me.c=next.cabinet||state.me.c
- if(next.me.r!==state.me.r||next.own)orders=next.own||[]
+ if(next.me.w&&next.me.r===state.me.r&&next.me.q===state.me.q)next.me.c=next.cabinet||state.me.c
+ if(next.me.r!==state.me.r||next.me.q!==state.me.q||next.own)orders=next.own||[]
  if(JSON.stringify(next)!==JSON.stringify(state)){state=next;render();if(next.me.r!==prior.me.r)afterYear()}
  }catch(e){toast(e.message)}finally{if(poll)polling=false;else busy=false}
 }
@@ -204,7 +213,7 @@ document.addEventListener('click',async e=>{
  if(k==='compare'){if(state.me.w)return longReport();compareMode=true;return compare()}
  if(k==='new'||k==='host'){compareMode=false;join='';return full?longSetup():setup(seaConfig(),k==='host')}
  if(k==='resume')return reset(JSON.parse(localStorage[save]))
- if(k==='solo'){let s=fresh(trial);localStorage[save]=JSON.stringify(s);return reset(s,true)}
+ if(k==='solo'||k==='exchange'){let s=fresh(trial,k==='exchange');localStorage[save]=JSON.stringify(s);reset(s,true);if(k==='exchange')cabinet();return}
  if(k==='create'||k==='join'){
  busy=true
  try{reset(await api(k==='create'?'new':'join',join));if(k==='create')invite()}finally{busy=false}
@@ -212,15 +221,24 @@ document.addEventListener('click',async e=>{
  }
  if(k==='copy')return invite()
  if(k==='clipboard'){ $('url').select();await navigator.clipboard.writeText($('url').value);e.target.textContent='Copied';return }
+ if(k==='tab'||k==='m')$('desk').scrollTop=0
  if(k==='tab')page=x
  if(k==='m'){m=x;page=0}
  if(k==='p'){p=x;page=1}
  if(k==='t'){t=x;page=1}
+ if(k==='manifest')return manifests()
+ if(k==='buy'&&state.me.q!=null&&!state.own&&choicesList[x]?.k==='bid')orders=orders.filter(o=>o.k!=='bid')
  if(k==='buy'&&!state.own&&orders.length<2&&choicesList[x])orders.push(choicesList[x])
  if(k==='undo'&&!state.own)orders.pop()
  if(k==='turn'&&!ended()&&!state.own){
  if(!state.rival)return invite()
  if(state.id)return sync('turn')
+ if(state.me.q!=null){
+ sailQuarter()
+ localStorage[save]=JSON.stringify(state);render()
+ if(!state.me.q)afterYear()
+ return
+ }
  state.me=seaStep(state.me,orders);state.rival=seaStep(state.rival,seaBot(state.rival));orders=[]
  localStorage[save]=JSON.stringify(state)
  if(state.me.w){render();return afterYear()}
@@ -245,3 +263,99 @@ async function boot(){
  }else if(!localStorage[save])full?longSetup():setup();else if(full)beginClock()
 }
 boot()
+
+function steamRoutes(v){
+ const rival=state.rival
+ const paths=[],vessels=[]
+ for(const [company,enemy] of [[rival,true],[v,false]]){
+  if(!company)continue
+  const colour=enemy?'#ff8b72':'#71f5dc'
+  company.ships.forEach(({m:i,p:home,n},k)=>{
+   const d=route(i,home),points=d.slice(1).split(' L')
+   const loop=d+' L'+points.reverse().slice(1).join(' L')
+   const name=(enemy?state.id?'Friend':'Cunard':'Your fleet')+' · '+seaPorts[home][0]+' ⇄ '+seaMarkets[i][0]
+   const duration=14+seaMarkets[i][4]*2-(n?3:0)
+   paths.push('<path d="'+d+'" fill="none" stroke="'+colour+'" stroke-width="'+(enemy?3:2)+'" opacity=".77" '+(enemy?'stroke-dasharray="5 5"':'')+'/>')
+   vessels.push(`<g data-a="m:${i}" class="packet"><title>${name}</title>
+    <animateMotion path="${loop}" rotate="auto" dur="${duration}s" begin="-${(k*7.3+(enemy?5:1.8))%duration}s" repeatCount="indefinite"/>
+    <g transform="translate(0 ${enemy?5:-5}) scale(${n?1.17:1})">
+    <path d="M-7 0L-34 -6L-22 0L-34 6Z" fill="${colour}" opacity=".38"/>
+    <path d="M-10 -5L6 -5L15 0L6 5L-10 5Z" stroke="#092538" stroke-width="2" fill="${colour}"/>
+    <path d="M-6 -3H4V3H-6Z" fill="#fff3cd"/><circle r="2.6" fill="#183440"/>
+    </g></g>`)
+  })
+ }
+ return paths.join('')+vessels.join('')
+}
+function exchangeDesk(v,b,f){
+ const j=voyageNo(v),rival=state.id?'Friend':'Cunard'
+ const item=f.board[m],lease=item.lease,last=v.cargoLog.at(-1)
+ const bid=orders.find(o=>o.k==='bid'),action=orders.find(o=>o.k!=='bid')
+ const lines=f.board.map((a,i)=>({i,...a,loss:Math.min(f.loads[i],a.lots)-f.shares[i]}))
+ const pick=lines.find(a=>a.hot),threat=lines.find(a=>a.loss>0)
+ const concession=lease?(lease.seat===v.seat?'You':rival)+' · '+(lease.until-j)+' qtrs':'Open for bids'
+ const label=i=>seaMarkets[i][0]
+ const auction=`<div class="sale"><small>Priority · ${concession}</small>${lease?'':`<div class="bids">${[6,12,24,36].map(n=>{
+  let id=choicesList.push({k:'bid',m,n})-1
+  return btn('buy:'+id,money(n),bid?.m===m&&bid.n===n?'on':'',!!state.own||n>v.cash+(bid?.n||0))
+ }).join('')}</div><small>First 3 loads for 4 quarters · losers refunded</small>`}</div>`
+ const forecast=row('Cargo available',item.lots+' loads · '+money(item.rate)+'/load')+row('Your space / '+rival,f.loads[m]+' / '+f.theirs[m])+row('Expected aboard',f.shares[m]+' loads')
+ const portList=field('port','Home port',seaPorts.map(([n],i)=>n+(v.ports[i]?' · '+f.berths[i]+' free':' · unbuilt')),p)
+ let html=''
+ if(page===0){
+  html=`<h2>Freight exchange</h2>${market()}${forecast}${auction}${portList}
+  ${v.ports[p]?order(v,{k:'ship',p,m,n:0},'Tramp · 3 loads')+order(v,{k:'ship',p,m,n:1},'Liner · 5 loads'):''}
+  ${order(v,{k:'port',p},v.ports[p]?'Expand docks':'Build docks')}
+  ${v.ships.length?btn('tab:2','Move a ship here'):''}`
+ }else if(page===2){
+  html='<h2>Fleet orders</h2>'+market()+portList+forecast+auction
+  html+=v.ships.map((a,n)=>({a,n,...f.detail[n]})).sort((a,b)=>a.net-b.net).map(({a,n,units,net,age})=>
+   '<h3>№ '+(n+1)+' · '+label(a.m)+' to '+seaPorts[a.p][0]+'</h3>'+row(units+' loaded · '+Math.floor(age/4)+' years',delta(net))+
+   order(v,{k:'move',m,p,n},'Transfer to '+label(m))+order(v,{k:'refit',n},'Refit · save '+money(3*Math.floor(age/12))+'/qtr')).join('')||'<p>Buy your first ship under Shipping.</p>'
+ }else if(page===4){
+  html='<h2>Capital projects</h2>'+shippingProjects.map(([y,name,cost,desc],t)=>'<h3>'+name+'</h3><p>'+desc+'</p>'+(v.projects.includes(t)?'In service':order(v,{k:'project',t},'Invest in '+name)||'From '+y+' · '+money(cost))).join('')
+ }else if(page===5){
+  html='<h2>Market returns</h2><p>Select a port to trade. Columns show available loads, your capacity and the rival’s capacity.</p>'+
+   lines.map(a=>btn('m:'+a.i,label(a.i)+(a.hot?' ✦':'')+' · '+money(a.rate)+'<span>'+[a.lots,f.loads[a.i],f.theirs[a.i]].join(' / ')+'</span>','order '+(a.loss?'danger':''))).join('')+
+   '<h3>Recent sailings</h3>'+v.cargoLog.slice(-8).reverse().map(e=>row((1914+Math.floor(e.j/4))+' Q'+(1+e.j%4)+' · lost '+e.blocked,delta(e.net))).join('')
+ }
+ if(html)$('desk').innerHTML=html
+ if(!action&&v.ships.length&&page===0){
+  const worst=f.detail.slice().sort((a,b)=>a.net-b.net)[0]
+  const boat=v.ships[worst.i],from=label(boat.m)
+  const transfer={k:'move',n:worst.i,m:pick.i,p:boat.p}
+  const refit={k:'refit',n:worst.i}
+  const source=exchangePlan(v,[transfer])
+  const gain=source?exchangeCargo(source,b||exchangeStart(v.c,1)).net-f.net:0
+  const proposal=gain>3?order(v,transfer,'Move № '+(worst.i+1)+' to '+label(pick.i)):order(v,refit,'Refit № '+(worst.i+1))
+  if(proposal)$('desk').innerHTML+='<div class="sale"><small>Broker · weakest ship · '+from+' '+money(worst.net)+'</small>'+proposal+'</div>'
+ }
+ $('tabs').innerHTML=['Shipping','Industry','Fleet','Bank','Works','Prices'].map((x,i)=>btn('tab:'+i,x,i===page?'on':'')).join('')
+ const lost=last?.lost.map((a,i)=>a?label(i)+' '+a:'').filter(Boolean).join(', ')
+ const result=last?.awards.map(a=>(a.seat===v.seat?'You':rival)+' won '+label(a.m)+' at '+money(a.n)).join(' · ')
+ const move=b?.cargoLog.at(-1)?.orders.find(o=>o.k!=='bid')
+ const headline=last?[result,lost?rival+' took '+lost:'',move?rival+' · '+(move.k==='move'?'Moved to '+label(move.m):title(move)):'',last.rescue?'Rescue '+money(last.rescue):''].filter(Boolean).join(' · ')||'Steady trading':'Select a port, buy a ship and sail. Watch rival routes in coral.'
+ $('news').innerHTML='<div><small>'+(last?'Last quarter · '+money(last.net)+' operating profit':'First sailing')+'</small><b>'+headline+'</b></div>'+btn('m:'+pick.i,label(pick.i)+' boom · '+money(pick.rate))+(threat?btn('m:'+threat.i,label(threat.i)+' at risk','on'):'')
+ $('submit').innerHTML='<small>'+[action?title(action):'One order available',bid?title(bid):'Optional bid'].join(' · ')+'</small><div class="flex">'+btn('undo','Undo','',!orders.length||!!state.own)+btn('turn',!state.rival?'Invite friend':state.own?'Waiting for friend':state.id?'Seal quarter':'Sail Q'+(v.q+1)+' · '+(1914+v.r),'go',!!state.own)+'</div>'+
+ (f.missed?'<b class="neg">'+f.missed+' empty spaces · '+f.blocked+' lost to competition</b>':'')
+}
+function sailQuarter(){
+ const {me,rival}=state
+ const pair=settleExchange([me,rival],[orders,exchangeBot(rival,me)])
+ if(!pair)throw Error('Check your sailing orders')
+ ;[state.me,state.rival]=pair
+ orders=[]
+}
+function manifests(){
+ const s=state.me,b=state.rival
+ const name=i=>i===s.seat?'You':state.id?'Friend':'Cunard'
+ modal('<small>Board of Trade · freight exchange</small><h2>Shipping returns</h2>'+
+ row('Your loads / rival loads',s.total+' / '+(b?.total||0))+row('Lost to competition',s.blocked+' loads')+
+ row('Priority awards',s.won+' / '+(b?.won||0))+row('Refits',s.refits)+
+ '<p>First call on three loads goes to the highest bidder for four quarters. Tied bids rotate by market and quarter.</p>'+
+ '<div class="scroll"><table><tr><th>Quarter</th><th>Rival order</th><th>Bids · winner marked ✦</th><th>Lost</th><th>Operating profit</th></tr>'+
+ s.cargoLog.slice().reverse().map(e=>'<tr><td>'+(1914+Math.floor(e.j/4))+' Q'+(e.j%4+1)+'</td><td>'+
+ (b?.cargoLog[e.j]?.orders.filter(o=>o.k!=='bid').map(title).join('')||'Idle')+'</td><td>'+
+ e.bids.map((a,i)=>a?name(i)+' '+seaMarkets[a.m][0]+' '+money(a.n)+(e.awards.some(z=>z.seat===i)?' ✦':''):'').filter(Boolean).join('<br>')+
+ '</td><td>'+e.blocked+'</td><td>'+money(e.net)+'</td></tr>').join('')+'</table></div>')
+}

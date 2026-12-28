@@ -102,3 +102,14 @@ dialog{max-height:94dvh}
 .wire button span{min-width:0}
 .experiments{min-width:545px!important}
 @media(max-width:580px){.stocks{grid-template-columns:1fr 1fr}.plan .cols,dialog .cols{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}dialog label{letter-spacing:.3px;font-size:10px}}
+.flags{display:flex;gap:14px;font:600 13px system-ui;color:#71f5dc}
+.flags b+b{color:#ff9c85}
+.packet{cursor:pointer}
+.packet:hover path{stroke:#ffe194;stroke-width:3}
+.sale{margin-top:8px;background:#e5d6b2;border:1px solid #c2ad80;padding:8px;border-radius:4px}
+.bids{display:flex;gap:4px;margin:5px 0}
+.bids button{padding:6px;flex:1}
+.sale small{letter-spacing:.6px}
+#desk button.danger{background:#f8d2b8}
+#tabs button{padding:12px 3px;font-size:11px}
+@media(min-width:801px){#chart svg{min-width:0;max-height:calc(100dvh - 385px);min-height:290px}#bar,#news{padding:8px 2%}#desk{padding:12px 5%}#desk .order{padding:7px}#desk label{margin-top:6px}}

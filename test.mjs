@@ -331,3 +331,50 @@ assert(goLong('activeTime===beforeTick'))
 goLong('state.own=null;pausedClock=true;lastTick=Date.now()-1000;tick()')
 assert(goLong('activeTime===beforeTick'))
 console.log('Programme budgets, delayed production, isolation, clock and matched return game passed')
+
+// Exercise shared cargo, hidden orders and 132 quarter boundaries through D1.
+for(let supply=3;supply<=7;supply++)for(let a=0;a<=10;a++)for(let b=0;b<=10;b++)
+ for(let lead of [-1,0,1])for(let first of [true,false]){
+  const x=sea.freightShare(supply,a,b,lead,first),y=sea.freightShare(supply,b,a,-lead,!first)
+  assert.equal(x+y,Math.min(a+b,supply));assert(x<=a&&y<=b&&x>=0&&y>=0)
+ }
+seaId=(await sail(0,'new',{c:cfg,exchange:true})).id
+await sail(1,'join',{c:cfg})
+const bid=n=>({k:'bid',m:4,n})
+for(let illegal of [[ship,ship],[bid(24),bid(12)],[bid(-5)],[{k:'project',t:3}],[{k:'refit',n:0}]]){
+ await sail(0,'turn',{c:cfg,r:0,q:0,orders:illegal},400)
+}
+let exchangeMatch
+for(let j=0;j<132;j++){
+ const common={r:Math.floor(j/4),q:j%4,c:cfg}
+ const first=await sail(0,'turn',{...common,orders:j===0?[ship,bid(12)]:[]})
+ assert(first.own)
+ const seen=await sail(1,'get')
+ assert(!seen.own);assert.equal(seen.rival.history.length,j)
+ exchangeMatch=await sail(1,'turn',{...common,orders:j===0?[ship,bid(24)]:[]})
+ assert.equal(sea.voyageNo(exchangeMatch.me),j+1)
+ if(!j){
+  assert.equal(exchangeMatch.me.leases[4].seat,1)
+  assert.equal(exchangeMatch.me.total,3)
+  assert.equal(exchangeMatch.rival.cash,340-84+exchangeMatch.rival.cargoLog[0].net)
+  assert.equal((await sail(0,'turn',{...common,orders:[]})).own,null)
+ }
+ if(j===4)assert.equal(sea.freightBoard(exchangeMatch.me)[4].lease,null)
+}
+assert.equal(exchangeMatch.me.ledger.length,33)
+assert.deepEqual(exchangeMatch.me.w,standard.w)
+assert(sea.seaEnd(exchangeMatch.me))
+await pressLong('close')
+goLong('trial=longConfig()')
+await pressLong('exchange')
+await pressLong('apply')
+await pressLong('buy:4')
+assert(longNodes.chart.innerHTML.includes('animateMotion'))
+for(let i=0;i<33;i++){
+ if(longNodes.book.open)await pressLong('close')
+ await pressLong('fast')
+}
+assert.equal(goLong('state.me.cargoLog.length'),132)
+assert(goLong('state.rival.ships.length')>=4)
+assert(longNodes.book.innerHTML.includes('Annual Treasury ledger'))
+console.log('Freight exchange: shared supply, 132 sealed quarters, UI and final accounts passed')

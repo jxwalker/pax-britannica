@@ -53,6 +53,9 @@ export const seaShipCost=(m,size)=> (size?108:64)+seaMarkets[m][4]*4
 export const seaRailCost=(p,t)=>Math.round(24+Math.hypot((seaPorts[p][1]-seaTowns[t][1])*6,(seaPorts[p][2]-seaTowns[t][2])*10))
 export function seaPrice(s,o){
  let {k,m,p,t,n}=o||{}
+ if(s.q!=null&&k==='project'&&Number.isInteger(t)&&shippingProjects[t]&&1914+s.r>=shippingProjects[t][0]&&!s.projects.includes(t))return shippingProjects[t][2]
+ if(s.q!=null&&k==='bid'&&Number.isInteger(m)&&seaMarkets[m]&&[6,12,24,36].includes(n)&&!freightBoard(s)[m].lease)return n
+ if(s.q!=null&&k==='refit'&&Number.isInteger(n)&&s.ships[n]&&voyageNo(s)-s.ships[n].built>=12)return 32
  if(k==='skip')return 0
  if(k==='bank'&&s.loan<300)return -100
  if(k==='repay'&&s.loan>0)return 100
@@ -75,7 +78,9 @@ export function seaApply(s,o,credit=false){
  if(k==='port')s.ports[p]++
  if(k==='rail')s.rail.push({p,t})
  if(k==='mill')s.mills.push(t)
- if(k==='ship')s.ships.push({p,m,n})
+ if(k==='ship')s.ships.push(s.q!=null?{p,m,n,built:voyageNo(s)}:{p,m,n})
+ if(k==='project'){s.projects.push(t);s.cost+=price}
+ if(k==='refit'){s.ships[n].built=voyageNo(s);s.refits++}
  if(k==='move')Object.assign(s.ships[n],{m,p})
  return true
 }
@@ -245,12 +250,12 @@ export function foreignYear(w,c,y,rnd){
 
 // Strategic planning uses industrial capacity and financing, not combat resolution.
 // The base budget is already in the primary balance. Only the difference is booked.
-export const planningDefaults={pace:1,next:3,estimates:1,army:40,fleet:40,school:0,air:0,partners:0,response:0}
+export const planningDefaults={mandate:0,pace:1,next:3,estimates:1,army:40,fleet:40,school:0,air:0,partners:0,response:0}
 export const planningKeys=Object.keys(planningDefaults)
 export const spendingRates=[2,4,7]
 export function planningValid(c){
  const v={...planningDefaults,...c}
- return [0,1,2,3].includes(v.pace)&&[0,1,2,3,4].includes(v.next)&&['estimates','school','air','partners','response'].every(k=>[0,1,2].includes(v[k]))&&
+ return [0,1,2,3].includes(v.pace)&&[0,1,2,3,4].includes(v.next)&&['mandate','estimates','school','air','partners','response'].every(k=>[0,1,2].includes(v[k]))&&
  ['fleet','army'].every(k=>Number.isInteger(v[k])&&v[k]>=10&&v[k]<=80&&v[k]%5===0)&&v.army+v.fleet<=95
 }
 export function initialPlan(){
@@ -391,6 +396,13 @@ export function longYear(w,chosen,y){
  const shock=Math.round(hit*(.6+rnd(0)*.8))
  const access=longTerms(c,w,y-1914).access
  const note=[]
+ // Optional commercial mandates in the exchange game, with a four-year term.
+ if(!c.mandate&&(y-1914)%4===0&&w.coalition)delete w.coalition
+ if(c.mandate&&((y-1914)%4===0||!w.coalition)){
+  const confidence=Math.round(w.cohesion-w.stress*.55-Math.max(0,w.debt/(w.output*w.prices)-1)*7+12*(rnd(501)-.5))
+  w.coalition={party:c.mandate,confidence,minority:confidence<52,year:y}
+  note.push((confidence<52?'Minority cabinet':'Majority government')+' · '+(c.mandate===1?'Treasury':'Labour compact'))
+ }
  const f=w.foreign??=foreignStart()
  const powers=foreignYear(w,c,y,rnd)
  const plan=planningYear(w,c,y,rnd,access,note)
@@ -439,7 +451,10 @@ export function longYear(w,chosen,y){
  const interest=Math.round(w.debt*((war?.044:.036)+f.burden*.00012))
  const cost=war?Math.round((exposure*(late?620:540)/1e6+oldGDP*[.113,.078,.012][p]*fraction)*intensity):0
  // An external insurance programme competes with civilian uses of output.
- const extra=Math.round(gdp*plan.adjustment)
+ const party=w.coalition?.party
+ const concession=w.coalition?.minority&&((party===1&&(relief||c.estimates===2))||(party===2&&thrift))
+ const extra=Math.round(gdp*(plan.adjustment+(party===2?.009:party===1?-.005:0)+(concession?.012:0)))
+ if(concession)note.push('Coalition concessions cost 1.2% of output')
  a.extra+=extra/w.prices
  const insurance=Math.round(gdp*f.burden*.00072)
  w.security=(w.security??0)+insurance/w.prices
@@ -453,6 +468,8 @@ export function longYear(w,chosen,y){
  w.spent+=cost/w.prices
  w.cohesion=bound(w.cohesion-plan.shortage*.15-levy/gdp*55+.055*(80-w.cohesion)-w.stress*.045-(military+civilian)/65000+(relief?1.7:thrift?-1:0))
  w.influence=bound(w.influence-plan.penalty-f.burden*.018+.04*(w.trust-w.influence)+(access-92)*.065+(aids?.85:apart?-.7:0)-(war&&p===2?1:0))
+ if(party===2)w.cohesion=bound(w.cohesion+1)
+ if(party===1)w.cohesion=bound(w.cohesion-.6)
  w.trade=access
  if(war){
  w.years++
@@ -463,7 +480,7 @@ export function longYear(w,chosen,y){
  if(late)w.end=y
  else w.armistice=y
  w.war=0
- note.push(late?'Second armistice':'Armistice. Decide the peace terms next year')
+ note.push(late?'Second armistice':'Armistice. Peace conference follows')
  }
  }
  if(!note.length&&outbreakRisk>.05)note.push('Crisis averted · '+Math.round(outbreakRisk*100)+'% model risk')
@@ -509,3 +526,176 @@ export function referenceAudit(){
  ['Opening 1939 debt (£m)',rows[24].debt,7100,355],['1946 debt (£m)',w.debt,24700,1235],
  ['1946 debt / output (%)',w.debt*100/w.output/w.prices,252,10]].map(([name,model,record,tolerance])=>({name,model,record,tolerance,pass:Math.abs(model-record)<=tolerance}))
 }
+
+// Freight exchange. One market book shared by both firms. All prices in £000.
+// Explicit quarter and seat also make a sealed multiplayer round replayable.
+export function exchangeStart(c,seat){
+ return {...seaStart(c),q:0,seat,projects:[],leases:[],cargoLog:[],quarterNet:0,blocked:0,won:0,refits:0}
+}
+export const voyageNo=s=>4*s.r+s.q
+export function freightBoard(s){
+ const j=voyageNo(s),seed=s.c.seed
+ const crisis=s.r>=16&&s.r<=19,season=j%4
+ const bonus=Math.floor(weather(seed,j,500)*12)
+ return seaMarkets.map((a,m)=>{
+  const wave=Math.floor((j+m%4)/4)
+  const trend=weather(seed,wave,70+m)
+  const rate=Math.max(5,Math.round(a[5]*(.84+.44*trend)+
+   (bonus===m?11:0)+(season===m%4?3:0)-(crisis?6:0)+(s.r===7? -3:0)))
+  const lots=(crisis?3:4)+Math.floor(weather(seed,wave,30+m)*4)
+  const lease=s.leases[m]
+  return {rate,lots,hot:m===bonus,lease:lease?.until>j?lease:null}
+ })
+}
+export function loadBook(s){
+ let space=s.ports.map(level=>level?level*3+1+(s.projects.includes(1)?2:0):0),loads=seaMarkets.map(()=>0)
+ const queue=s.ships.map(({p,m,n})=>{
+  const units=Math.min(space[p],n?5:3)
+  space[p]-=units;loads[m]+=units
+  return units
+ })
+ return {loads,queue,space}
+}
+// Split spare freight evenly after reserving three loads for the franchise.
+// Rotate the odd load between seats to avoid a permanent first-player advantage.
+export function freightShare(lots,mine,theirs,priority,first){
+ const reserved=Math.min(3,priority>0?mine:priority<0?theirs:0)
+ const rest=lots-reserved
+ const ours=Math.floor((rest+Number(first))/2)+(priority>0?reserved:0)
+ return Math.min(mine,Math.max(ours,lots-theirs))
+}
+export function exchangeCargo(s,other,board=freightBoard(s),theirs=loadBook(other).loads){
+ const j=voyageNo(s),terms=longTerms(s.c,s.w,s.r)
+ const {loads,queue,space}=loadBook(s)
+ const shares=board.map(({lots,lease},m)=>freightShare(lots,loads[m],theirs[m],
+  !lease?0:lease.seat===s.seat?1:-1,(j+m)%2===s.seat))
+ const left=shares.slice(),mill=seaTowns.map(()=>4)
+ let food=0,exports=0,missed=0,blocked=0
+ const detail=s.ships.map(({p,m,n,built=0},i)=>{
+  const units=Math.min(left[m],queue[i]);left[m]-=units
+  const age=j-built
+  const costs=Math.ceil((seaMarkets[m][4]*(n?16:10)+4)/4)+Math.floor(age/12)*3-(s.projects.includes(2)?2:0)
+  const gross=Math.round(units*board[m].rate*terms.freight*terms.access*(s.projects.includes(4)?1.12:1)/40000)+(seaFood(m)&&s.projects.includes(0)?units:0)
+  let processed=0
+  for(const t of s.mills)if(seaTowns[t][4]===seaMarkets[m][3]&&s.rail.some(l=>l.p===p&&l.t===t)){
+   processed=Math.min(mill[t],units);mill[t]-=processed
+  }
+  const sales=Math.round(processed*((s.projects.includes(3)?10:6)+(s.w.coalition?.party===2?2:0))*terms.access/100)
+  missed+=(n?5:3)-units
+  if(seaFood(m))food+=units*terms.access/400
+  exports+=processed*terms.access/400
+  return {i,units,gross,sales,processed,costs,age,net:gross+sales-costs}
+ })
+ loads.forEach((n,m)=>blocked+=Math.min(n,board[m].lots)-shares[m])
+ const overhead=Math.ceil(((s.w.coalition?.party===2?s.ships.length*5:0)+terms.publicCost+s.loan*terms.finance/100+s.rail.length*2+
+  s.mills.length*4+s.ports.reduce((a,b)=>a+b,0)*3)/4)
+ return {net:detail.reduce((a,b)=>a+b.net,-overhead),detail,food,exports,overhead,terms,
+  missed,blocked,shares,loads,berths:space,board,theirs}
+}
+export function exchangePlan(s,orders){
+ if(!Array.isArray(orders)||orders.length>2||seaEnd(s))return null
+ let v=structuredClone({...s,history:[],ledger:[],cargoLog:[]})
+ let bid=false,action=false
+ for(const o of orders){
+  if(!o||!['ship','mill','port','rail','move','bank','repay','refit','bid','project'].includes(o.k))return null
+  if(o.k==='bid'){
+   if(bid)return null
+   bid=true
+  }else{
+   if(action)return null
+   action=true
+  }
+  if(!seaApply(v,o))return null
+ }
+ return v
+}
+export function settleExchange(firms,orders){
+ const v=firms.map((s,i)=>exchangePlan(s,orders[i]))
+ if(!v[0]||!v[1]||voyageNo(v[0])!==voyageNo(v[1]))return null
+ const j=voyageNo(v[0]),bids=orders.map(os=>os.find(o=>o.k==='bid'))
+ const awards=[]
+ for(let i=0;i<2;i++){
+  const bid=bids[i],other=bids[1-i]
+  if(!bid)continue
+  const {m,n}=bid
+  if(other?.m===m&&(other.n>n||other.n===n&&(j+m)%2!==i)){
+   v[i].cash+=n
+   continue
+  }
+  awards.push({m,n,seat:i})
+  v[i].won++
+  for(const f of v)f.leases[m]={seat:i,until:j+4}
+ }
+ return v.map((s,i)=>{
+  const old=firms[i],f=exchangeCargo(s,v[1-i])
+  const entry={j,net:f.net,blocked:f.blocked,awards,bids,orders:orders[i],
+   loads:f.shares.reduce((a,b)=>a+b,0),lost:f.loads.map((n,m)=>Math.min(n,f.board[m].lots)-f.shares[m])}
+  s.cargoLog=[...old.cargoLog,entry];s.history=[...old.history,orders[i]];s.ledger=old.ledger.slice()
+  s.cash+=f.net;s.blocked+=f.blocked;s.food+=f.food;s.exports+=f.exports;s.total+=entry.loads;s.missed+=f.missed
+  s.quarterNet+=f.net
+  if(s.cash<0){const rescue=100-s.cash;s.cash=100;s.rescue+=2*rescue;entry.rescue=rescue}
+  s.q=(s.q+1)%4
+  if(s.q===0){
+   const year=longYear(s.w,s.c,1914+s.r)
+   s.ledger.push({...year,net:s.quarterNet,missed:s.cargoLog.slice(-4).reduce((a,x)=>a+x.blocked,0),value:seaValue(s)})
+   s.quarterNet=0;s.r++
+  }
+  return s
+ })
+}
+export function exchangeBot(s,other){
+ // Neither the human's current orders nor the human's bid are available here.
+ const j=voyageNo(s),board=freightBoard(s),theirs=loadBook(other).loads
+ const base=exchangeCargo(s,other,board,theirs),remaining=132-j
+ const horizon=Math.min(8,remaining),rand=k=>weather(s.c.seed,j,900+k)
+ let pick,score=0
+ const consider=(o,bonus=0)=>{
+  let price=seaPrice(s,o)
+  if(price===null||price>s.cash)return
+  const trial={...s,projects:s.projects.slice(),ports:s.ports.slice(),ships:s.ships.map(a=>({...a})),mills:s.mills.slice(),rail:s.rail.slice()}
+  seaApply(trial,o)
+  const f=exchangeCargo(trial,other,board,theirs)
+  const merit=(f.net-base.net)*horizon-price*(o.k==='move'?1:.42)+bonus
+  if(merit>score){pick=o;score=merit}
+ }
+ for(let p=0;p<4;p++){
+  if(base.berths.every(x=>x<3)&&remaining>5&&s.cash>100)consider({k:'port',p},55)
+  if(!s.ports[p])continue
+  if(base.berths[p]>=3)for(let m=0;m<12;m++)for(let n=0;n<=1;n++)
+   consider({k:'ship',m,p,n},theirs[m]&&board[m].lots>=6?12:0)
+  for(let t=0;t<4;t++)if(s.ships.some(a=>a.p===p&&seaMarkets[a.m][3]===seaTowns[t][4])){
+   if(s.rail.some(l=>l.p===p&&l.t===t))consider({k:'mill',t})
+   else if(remaining>8)consider({k:'rail',t,p},50)
+  }
+ }
+ base.detail.forEach(({i,net,age})=>{
+  if(age>=12)consider({k:'refit',n:i},Math.min(remaining,8)*Math.floor(age/12))
+  if(net<2)for(let m=0;m<12;m++)consider({k:'move',n:i,m,p:s.ships[i].p},-25)
+ })
+ for(let t=0;t<shippingProjects.length;t++){
+  const price=seaPrice(s,{k:'project',t})
+  if(price&&s.cash>price+80&&remaining>10)consider({k:'project',t},price*.42+(t===1?40:10))
+ }
+ if(!pick&&s.cash<80&&s.loan<200&&remaining>12)pick={k:'bank'}
+ if(!pick&&s.cash>260&&s.loan)pick={k:'repay'}
+ const orders=pick?[pick]:[],v=exchangePlan(s,orders)
+ const loads=loadBook(v).loads
+ let best=0,bid
+ board.forEach(({lots,lease,rate},m)=>{
+  if(!loads[m]||lease)return
+  const tight=loads[m]+theirs[m]>lots
+  const n=tight?(rate>30&&rand(m)>.5?24:12):6
+  const value=(tight?rate:theirs[m]?8:0)+rand(m)*3
+  if(value>best&&v.cash>=n&&remaining>1&&(tight||theirs[m]&&rand(m+22)<.25)){best=value;bid={k:'bid',n,m}}
+ })
+ if(bid)orders.push(bid)
+ return orders
+}
+
+export const shippingProjects=[
+ [1916,'Cold stores',220,'Food earns £1k more per load each sailing.'],
+ [1921,'Electric cranes',370,'Two additional berths at each developed port.'],
+ [1927,'Diesel programme',640,'Cut each ship’s quarterly bills by £2k.'],
+ [1933,'Standard cargo boxes',850,'Each processed load earns £4k more.'],
+ [1938,'Overseas agencies',980,'Raise receipts on every cargo by 12%.']
+]
